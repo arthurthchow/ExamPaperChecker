@@ -30,14 +30,16 @@ import {
 } from '../i18n';
 import {
   ArrowLeft,
-  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Edit3,
+  EyeOff,
   FileCheck2,
   FilePlus2,
   Image as ImageIcon,
+  RotateCcw,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 
 interface TurnitinCheckerViewProps {
@@ -50,6 +52,7 @@ interface TurnitinCheckerViewProps {
   onChangeSelectedDraftId: (id: string) => void;
   onUpdateReview: (matchId: string, status: ReviewDecisionStatus, note?: string) => void;
   onIngestFiles: (files: FileWithRelativePath[], role: PaperRole) => void;
+  onRemovePaper: (paperId: string) => void;
   onBackHome: () => void;
   onOpenReportView: () => void;
 }
@@ -137,6 +140,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
   onChangeSelectedDraftId,
   onUpdateReview,
   onIngestFiles,
+  onRemovePaper,
   onBackHome,
   onOpenReportView,
 }) => {
@@ -147,6 +151,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
   const [levelFilter, setLevelFilter] = useState<'all' | SimilarityLevel>('all');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+  const [showDismissed, setShowDismissed] = useState<boolean>(false);
 
   const draftPapers = useMemo(() => papers.filter((p) => p.role === 'draft'), [papers]);
   const paperMap = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
@@ -163,7 +168,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
     return draftPapers.find((d) => d.id === selectedDraftId) ?? draftPapers[0];
   }, [draftPapers, selectedDraftId]);
 
-  const draftMatches = useMemo(() => {
+  const allDraftMatches = useMemo(() => {
     if (!activeDraft) return [];
     return matches.filter(
       (m) =>
@@ -171,6 +176,17 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
         (m.matchScope === 'peer_draft' && m.targetPaperId === activeDraft.id)
     );
   }, [matches, activeDraft]);
+
+  // Exclude false-positive dismissed matches from active highlights & similarity score
+  const draftMatches = useMemo(
+    () => allDraftMatches.filter((m) => reviews[m.id]?.status !== 'confirmed_distinct'),
+    [allDraftMatches, reviews]
+  );
+
+  const dismissedMatches = useMemo(
+    () => allDraftMatches.filter((m) => reviews[m.id]?.status === 'confirmed_distinct'),
+    [allDraftMatches, reviews]
+  );
 
   const matchesByDraftQuestion = useMemo(() => {
     const map = new Map<string, SimilarityMatch[]>();
@@ -523,6 +539,22 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             {t.addDraftBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onRemovePaper(activeDraft.id);
+              setSelectedMatchId(null);
+              setSelectedQuestionId(null);
+              if (draftPapers.length <= 1) {
+                onBackHome();
+              }
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-red-500/20 border border-red-400/30 hover:bg-red-500/35 text-red-100 cursor-pointer shrink-0 transition-colors"
+            title={t.removeFileTitle}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {t.removeFileTitle}
           </button>
           <input
             ref={draftUploadRef}
@@ -1071,46 +1103,6 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 )}
 
                 <div className="pt-3 border-t border-slate-200 space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700">{t.reviewStatusLabel}</div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateReview(activeMatch.id, 'pending', activeReview.note)}
-                      className={`text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
-                        activeReview.status === 'pending'
-                          ? 'bg-orange-600 text-white border-orange-600'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {t.statusPending}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateReview(activeMatch.id, 'revised', activeReview.note)}
-                      className={`inline-flex items-center justify-center gap-1 text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
-                        activeReview.status === 'revised'
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      <Edit3 className="w-3 h-3" />
-                      {t.statusRevised}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateReview(activeMatch.id, 'confirmed_distinct', activeReview.note)
-                      }
-                      className={`inline-flex items-center justify-center gap-1 text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
-                        activeReview.status === 'confirmed_distinct'
-                          ? 'bg-slate-800 text-white border-slate-800'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3 h-3" />
-                      {t.statusDistinct}
-                    </button>
-                  </div>
                   <input
                     type="text"
                     value={activeReview.note}
@@ -1120,58 +1112,117 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                     placeholder={t.notePlaceholder}
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-600"
                   />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateReview(activeMatch.id, 'confirmed_distinct', activeReview.note);
+                      setSelectedMatchId(null);
+                      setSelectedQuestionId(null);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer transition-colors"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    {t.dismissMatchBtn}
+                  </button>
                 </div>
               </div>
-            ) : filteredMatches.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
-                {t.noMatchesInFilter}
-              </div>
             ) : (
-              <div className="divide-y divide-slate-200">
-                {filteredMatches.map((m) => {
-                  const num = matchIndexMap.get(m.id) ?? 0;
-                  const side = getMatchDisplaySide(m);
-                  const style = getHighlightStyle(m.level, false);
-                  const revStatus = reviews[m.id]?.status ?? 'pending';
+              <div>
+                {filteredMatches.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {t.noMatchesInFilter}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-200">
+                    {filteredMatches.map((m) => {
+                      const num = matchIndexMap.get(m.id) ?? 0;
+                      const side = getMatchDisplaySide(m);
+                      const style = getHighlightStyle(m.level, false);
 
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => handleSelectMatchFromSidebar(m)}
-                      className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                    >
-                      <div className="flex items-start gap-3 min-w-0">
-                        <span
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold shrink-0 mt-0.5 ${style.badge}`}
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleSelectMatchFromSidebar(m)}
+                          className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                         >
-                          {num}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">
-                            {side.targetPaper
-                              ? `${side.targetPaper.academicYear} ${formatGrade(side.targetPaper.grade, lang)} ${formatSubject(side.targetPaper.subject, lang)} ${formatAssessmentType(side.targetPaper.assessmentType, lang)}`
-                              : t.pastPaperFallback}
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                            {t.matchedQuestionShort(side.targetQ?.questionNumber ?? '?')} ·{' '}
-                            {translateMatchReason(m.reasons[0] ?? '', lang)}
-                          </div>
-                          {revStatus !== 'pending' && (
-                            <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                              {revStatus === 'revised' ? t.statusRevised : t.statusDistinct}
+                          <div className="flex items-start gap-3 min-w-0">
+                            <span
+                              className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold shrink-0 mt-0.5 ${style.badge}`}
+                            >
+                              {num}
                             </span>
-                          )}
-                        </div>
-                      </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-slate-900 truncate">
+                                {side.targetPaper
+                                  ? `${side.targetPaper.academicYear} ${formatGrade(side.targetPaper.grade, lang)} ${formatSubject(side.targetPaper.subject, lang)} ${formatAssessmentType(side.targetPaper.assessmentType, lang)}`
+                                  : t.pastPaperFallback}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                {t.matchedQuestionShort(side.targetQ?.questionNumber ?? '?')} ·{' '}
+                                {translateMatchReason(m.reasons[0] ?? '', lang)}
+                              </div>
+                            </div>
+                          </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className={`text-sm font-bold ${style.textAccent}`}>{m.score}%</span>
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
-                      </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className={`text-sm font-bold ${style.textAccent}`}>{m.score}%</span>
+                            <ChevronRight className="w-4 h-4 text-slate-400" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {dismissedMatches.length > 0 && (
+                  <div className="border-t border-slate-200 bg-slate-50/70">
+                    <button
+                      type="button"
+                      onClick={() => setShowDismissed((v) => !v)}
+                      className="w-full px-4 py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-between cursor-pointer"
+                    >
+                      <span>{t.dismissedSection(dismissedMatches.length)}</span>
+                      {showDismissed ? (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      )}
                     </button>
-                  );
-                })}
+                    {showDismissed && (
+                      <div className="divide-y divide-slate-200 border-t border-slate-200 bg-white">
+                        {dismissedMatches.map((dm) => {
+                          const side = getMatchDisplaySide(dm);
+                          return (
+                            <div
+                              key={dm.id}
+                              className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0 text-slate-500">
+                                <div className="truncate font-medium">
+                                  {side.targetPaper
+                                    ? `${side.targetPaper.academicYear} ${formatGrade(side.targetPaper.grade, lang)}`
+                                    : t.pastPaperFallback}{' '}
+                                  · {t.matchedQuestionShort(side.targetQ?.questionNumber ?? '?')}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateReview(dm.id, 'pending', reviews[dm.id]?.note ?? '')
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2744] hover:underline shrink-0 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                {t.restoreMatchBtn}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

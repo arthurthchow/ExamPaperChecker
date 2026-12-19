@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   CheckerThresholds,
   ExamPaperRecord,
@@ -41,6 +41,7 @@ export function App() {
   const [isIngesting, setIsIngesting] = useState<boolean>(false);
   const [ingestStatus, setIngestStatus] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const cancelIngestRef = useRef<boolean>(false);
 
   function showToast(msg: string) {
     setToastMessage(msg);
@@ -68,6 +69,7 @@ export function App() {
     role: PaperRole,
     autoNavigateToChecker = false
   ) {
+    cancelIngestRef.current = false;
     setIsIngesting(true);
     setIngestStatus('準備讀取檔案……');
     try {
@@ -78,6 +80,7 @@ export function App() {
         onProgress: (cur, total, name) => {
           setIngestStatus(`(${cur}/${total}) ${name}`);
         },
+        shouldCancel: () => cancelIngestRef.current,
       });
 
       if (res.loadedBankMeta) {
@@ -90,7 +93,12 @@ export function App() {
         }
       }
 
-      if (res.papers.length > 0) {
+      if (res.cancelled) {
+        if (res.papers.length > 0) {
+          setPapers((prev) => [...prev, ...res.papers]);
+        }
+        showToast(lang === 'en' ? 'Upload cancelled.' : '已取消讀取其餘檔案。');
+      } else if (res.papers.length > 0) {
         setPapers((prev) => [...prev, ...res.papers]);
         if (role === 'draft') {
           setSelectedDraftId(res.papers[0].id);
@@ -106,6 +114,17 @@ export function App() {
     } finally {
       setIsIngesting(false);
       setIngestStatus('');
+    }
+  }
+
+  function handleCancelIngest() {
+    cancelIngestRef.current = true;
+  }
+
+  function handleClearRolePapers(role: PaperRole) {
+    setPapers((prev) => prev.filter((p) => p.role !== role));
+    if (role === 'draft') {
+      setSelectedDraftId('all');
     }
   }
 
@@ -208,6 +227,9 @@ export function App() {
           isIngesting={isIngesting}
           ingestStatus={ingestStatus}
           onIngestFiles={handleIngestFiles}
+          onCancelIngest={handleCancelIngest}
+          onRemovePaper={handleRemovePaper}
+          onClearRolePapers={handleClearRolePapers}
           onOpenYearBrowser={() => setActivePage('bank')}
           onOpenChecker={() => setActivePage('checker')}
           onLoadSampleDataset={handleLoadSampleDataset}
@@ -239,6 +261,7 @@ export function App() {
           onChangeSelectedDraftId={setSelectedDraftId}
           onUpdateReview={handleUpdateReview}
           onIngestFiles={(files, role) => handleIngestFiles(files, role, false)}
+          onRemovePaper={handleRemovePaper}
           onBackHome={() => setActivePage('cover')}
           onOpenReportView={() => setActivePage('report')}
         />

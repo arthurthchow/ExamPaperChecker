@@ -18,6 +18,7 @@ export interface IngestBatchResult {
     schoolName: string;
     baseAcademicYear: string;
   };
+  cancelled?: boolean;
   errors: string[];
 }
 
@@ -152,6 +153,7 @@ export async function ingestExamFiles(
     defaultAcademicYear: string;
     defaultSubject: string;
     onProgress?: (current: number, total: number, fileName: string) => void;
+    shouldCancel?: () => boolean;
   }
 ): Promise<IngestBatchResult> {
   const papers: ExamPaperRecord[] = [];
@@ -191,6 +193,14 @@ export async function ingestExamFiles(
   }
 
   for (let i = 0; i < queue.length; i++) {
+    if (options.shouldCancel?.()) {
+      return {
+        papers,
+        loadedBankMeta,
+        cancelled: true,
+        errors,
+      };
+    }
     const item = queue[i];
     const lower = item.name.toLowerCase();
     options.onProgress?.(i + 1, queue.length, item.name);

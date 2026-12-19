@@ -7,6 +7,7 @@ import {
   FilePlus2,
   FolderInput,
   Sparkles,
+  X,
 } from 'lucide-react';
 import type { ExamPaperRecord, PaperRole } from '../types';
 import { collectFilesFromDataTransfer, type FileWithRelativePath } from '../engine/fileIngestor';
@@ -23,6 +24,9 @@ interface CoverPageProps {
     role: PaperRole,
     autoNavigateToChecker?: boolean
   ) => void;
+  onCancelIngest: () => void;
+  onRemovePaper: (paperId: string) => void;
+  onClearRolePapers: (role: PaperRole) => void;
   onOpenYearBrowser: () => void;
   onOpenChecker: () => void;
   onLoadSampleDataset: () => void;
@@ -35,6 +39,9 @@ export const CoverPage: React.FC<CoverPageProps> = ({
   isIngesting,
   ingestStatus,
   onIngestFiles,
+  onCancelIngest,
+  onRemovePaper,
+  onClearRolePapers,
   onOpenYearBrowser,
   onOpenChecker,
   onLoadSampleDataset,
@@ -45,8 +52,10 @@ export const CoverPage: React.FC<CoverPageProps> = ({
   const [dragZone, setDragZone] = useState<PaperRole | null>(null);
 
   const t = UI_TEXT[lang];
-  const bankCount = papers.filter((p) => p.role === 'bank').length;
-  const draftCount = papers.filter((p) => p.role === 'draft').length;
+  const bankPapers = papers.filter((p) => p.role === 'bank');
+  const draftPapers = papers.filter((p) => p.role === 'draft');
+  const bankCount = bankPapers.length;
+  const draftCount = draftPapers.length;
 
   function handleFileInput(fileList: FileList | null, role: PaperRole, autoNavigate: boolean) {
     if (!fileList || fileList.length === 0) return;
@@ -133,8 +142,15 @@ export const CoverPage: React.FC<CoverPageProps> = ({
       <main className="flex-1 flex flex-col items-center justify-center px-6 sm:px-10 py-10 sm:py-14">
         <div className="w-full max-w-[1380px] space-y-9">
           {isIngesting && (
-            <div className="mx-auto max-w-md text-center text-xs font-semibold text-[#0F2744] bg-[#E8EEF5] border border-[#BFD0E4] rounded-full px-5 py-2.5 shadow-2xs">
-              {t.readingStatus(ingestStatus)}
+            <div className="mx-auto max-w-lg flex items-center justify-center gap-3 text-xs font-semibold text-[#0F2744] bg-[#E8EEF5] border border-[#BFD0E4] rounded-full px-5 py-2.5 shadow-2xs">
+              <span className="truncate">{t.readingStatus(ingestStatus)}</span>
+              <button
+                type="button"
+                onClick={onCancelIngest}
+                className="px-2.5 py-0.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+              >
+                {t.cancelUploadBtn}
+              </button>
             </div>
           )}
 
@@ -178,8 +194,39 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   ))}
                 </div>
                 {bankCount > 0 && (
-                  <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-[#EEF3F9] text-[#0F2744] border border-[#CBD8E8]">
-                    {t.card1Loaded(bankCount)}
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-[#EEF3F9] text-[#0F2744] border border-[#CBD8E8]">
+                        {t.card1Loaded(bankCount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onClearRolePapers('bank')}
+                        className="text-[11px] font-medium text-slate-500 hover:text-red-600 underline underline-offset-2 cursor-pointer"
+                      >
+                        {t.clearAllFilesBtn}
+                      </button>
+                    </div>
+                    <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                      {bankPapers.map((bp) => (
+                        <div
+                          key={bp.id}
+                          className="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1"
+                        >
+                          <span className="truncate text-slate-700" title={bp.fileName}>
+                            {bp.fileName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onRemovePaper(bp.id)}
+                            className="p-0.5 text-slate-400 hover:text-red-600 shrink-0 cursor-pointer"
+                            title={t.removeFileTitle}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -264,8 +311,39 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   ))}
                 </div>
                 {draftCount > 0 && (
-                  <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-[#B91C1C] border border-red-200">
-                    {t.card2Loaded(draftCount)}
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-[#B91C1C] border border-red-200">
+                        {t.card2Loaded(draftCount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onClearRolePapers('draft')}
+                        className="text-[11px] font-medium text-slate-500 hover:text-red-600 underline underline-offset-2 cursor-pointer"
+                      >
+                        {t.clearAllFilesBtn}
+                      </button>
+                    </div>
+                    <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                      {draftPapers.map((dp) => (
+                        <div
+                          key={dp.id}
+                          className="flex items-center justify-between gap-2 text-xs bg-red-50/40 border border-red-200/70 rounded-lg px-2.5 py-1"
+                        >
+                          <span className="truncate text-slate-700" title={dp.fileName}>
+                            {dp.fileName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onRemovePaper(dp.id)}
+                            className="p-0.5 text-slate-400 hover:text-red-600 shrink-0 cursor-pointer"
+                            title={t.removeFileTitle}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
