@@ -1,0 +1,299 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ASSESSMENT_TYPES,
+  GRADE_LABELS,
+  type AssessmentType,
+  type ExamPaperRecord,
+  type GradeLevel,
+} from '../types';
+import { classifyAcademicYearWindow } from '../engine/similarityEngine';
+import { ArrowLeft, Download, FileText, FilterX, Trash2 } from 'lucide-react';
+
+interface YearBankBrowserViewProps {
+  papers: ExamPaperRecord[];
+  baseAcademicYear: string;
+  onBackHome: () => void;
+  onUpdatePaperMeta: (
+    paperId: string,
+    patch: Partial<Pick<ExamPaperRecord, 'academicYear' | 'grade' | 'assessmentType' | 'paperCode' | 'role'>>
+  ) => void;
+  onRemovePaper: (paperId: string) => void;
+  onPruneOlderThanThreeYears: () => void;
+  onExportBankJson: () => void;
+}
+
+const GRADES: GradeLevel[] = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', '跨年級'];
+
+export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
+  papers,
+  baseAcademicYear,
+  onBackHome,
+  onUpdatePaperMeta,
+  onRemovePaper,
+  onPruneOlderThanThreeYears,
+  onExportBankJson,
+}) => {
+  const [selectedYear, setSelectedYear] = useState<string>('all');
+  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
+
+  const bankPapers = useMemo(() => papers.filter((p) => p.role === 'bank'), [papers]);
+
+  const availableYears = useMemo(() => {
+    const yrs = Array.from(new Set(bankPapers.map((p) => p.academicYear)));
+    yrs.sort((a, b) => b.localeCompare(a));
+    return yrs;
+  }, [bankPapers]);
+
+  const olderCount = useMemo(
+    () =>
+      bankPapers.filter(
+        (p) => classifyAcademicYearWindow(p.academicYear, baseAcademicYear) === 'older_than_3_years'
+      ).length,
+    [bankPapers, baseAcademicYear]
+  );
+
+  const visiblePapers = useMemo(() => {
+    if (selectedYear === 'all') return bankPapers;
+    return bankPapers.filter((p) => p.academicYear === selectedYear);
+  }, [bankPapers, selectedYear]);
+
+  const activePaper =
+    visiblePapers.find((p) => p.id === selectedPaperId) ?? visiblePapers[0] ?? null;
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col">
+      {/* Top Bar */}
+      <header className="bg-white border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            返回首頁
+          </button>
+          <h1 className="text-base font-bold text-slate-900">
+            歷屆各年份考卷題庫（共 {bankPapers.length} 份）
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {olderCount > 0 && (
+            <button
+              type="button"
+              onClick={onPruneOlderThanThreeYears}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+            >
+              <FilterX className="w-3.5 h-3.5" />
+              一鍵篩除超過三年舊卷（{olderCount}）
+            </button>
+          )}
+          {bankPapers.length > 0 && (
+            <button
+              type="button"
+              onClick={onExportBankJson}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              匯出題庫檔 (.json)
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Split View */}
+      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left: Year Filter & Paper List */}
+        <aside className="lg:col-span-4 space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedYear('all')}
+              className={`text-xs px-3 py-1.5 rounded-full font-medium cursor-pointer ${
+                selectedYear === 'all'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              全部學年 ({bankPapers.length})
+            </button>
+            {availableYears.map((yr) => {
+              const cnt = bankPapers.filter((p) => p.academicYear === yr).length;
+              const win = classifyAcademicYearWindow(yr, baseAcademicYear);
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setSelectedYear(yr)}
+                  className={`text-xs px-3 py-1.5 rounded-full font-medium cursor-pointer ${
+                    selectedYear === yr
+                      ? 'bg-teal-700 text-white'
+                      : win === 'older_than_3_years'
+                        ? 'bg-amber-50 border border-amber-300 text-amber-900'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {yr} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-2">
+            {visiblePapers.length === 0 ? (
+              <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                尚未上傳任何歷年考卷。請返回首頁點擊「上傳歷年考題庫」。
+              </div>
+            ) : (
+              visiblePapers.map((p) => {
+                const isSelected = activePaper?.id === p.id;
+                const win = classifyAcademicYearWindow(p.academicYear, baseAcademicYear);
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => setSelectedPaperId(p.id)}
+                    className={`rounded-xl border p-3 cursor-pointer transition-all ${
+                      isSelected
+                        ? 'bg-white border-teal-600 ring-2 ring-teal-500/15'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-teal-700 shrink-0" />
+                        <span className="text-sm font-semibold text-slate-900 truncate">
+                          {p.fileName}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemovePaper(p.id);
+                        }}
+                        className="p-1 text-slate-400 hover:text-red-600 rounded"
+                        title="移除試卷"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                      <span className="font-medium text-slate-700">{p.academicYear}</span>
+                      <span>・{GRADE_LABELS[p.grade]}</span>
+                      <span>・{p.assessmentType}</span>
+                      <span>・{p.questions.length} 題</span>
+                      {win === 'older_than_3_years' && (
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                          超過三年
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Right: Paper Content Viewer */}
+        <section className="lg:col-span-8">
+          {!activePaper ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              請從左側選擇一份試卷以檢視內容。
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+              {/* Editable Metadata Bar */}
+              <div className="bg-slate-50 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-bold text-slate-800 mr-2">{activePaper.fileName}</span>
+                <input
+                  type="text"
+                  value={activePaper.academicYear}
+                  onChange={(e) =>
+                    onUpdatePaperMeta(activePaper.id, { academicYear: e.target.value })
+                  }
+                  className="w-24 px-2 py-1 rounded border border-slate-200 bg-white"
+                  title="學年"
+                />
+                <select
+                  value={activePaper.grade}
+                  onChange={(e) =>
+                    onUpdatePaperMeta(activePaper.id, { grade: e.target.value as GradeLevel })
+                  }
+                  className="px-2 py-1 rounded border border-slate-200 bg-white"
+                >
+                  {GRADES.map((g) => (
+                    <option key={g} value={g}>
+                      {GRADE_LABELS[g]}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={activePaper.assessmentType}
+                  onChange={(e) =>
+                    onUpdatePaperMeta(activePaper.id, {
+                      assessmentType: e.target.value as AssessmentType,
+                    })
+                  }
+                  className="px-2 py-1 rounded border border-slate-200 bg-white"
+                >
+                  {ASSESSMENT_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Paper Questions Body */}
+              <div className="p-6 sm:p-8 space-y-5 max-h-[75vh] overflow-y-auto">
+                {activePaper.sourceBlocks.map((sb) => (
+                  <div
+                    key={sb.id}
+                    className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-800 whitespace-pre-line leading-relaxed"
+                  >
+                    <div className="text-xs font-bold text-slate-600 mb-1">{sb.label}</div>
+                    {sb.text}
+                  </div>
+                ))}
+
+                {activePaper.questions.map((q) => (
+                  <div key={q.id} className="border-b border-slate-100 pb-4 last:border-b-0">
+                    <div className="text-sm text-slate-900 leading-relaxed whitespace-pre-line">
+                      <span className="font-bold mr-2">{q.questionNumber}.</span>
+                      {q.stemText}
+                    </div>
+                    {q.mcOptions.length > 0 && (
+                      <div className="mt-2 pl-5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700">
+                        {q.mcOptions.map((o) => (
+                          <div key={o.label}>
+                            <strong>{o.label}.</strong> {o.text}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {q.images.length > 0 && (
+                      <div className="mt-2 pl-5 flex flex-wrap gap-3">
+                        {q.images
+                          .filter((i) => !i.isDecorative && i.thumbnailDataUrl)
+                          .map((img) => (
+                            <img
+                              key={img.id}
+                              src={img.thumbnailDataUrl}
+                              alt={img.name}
+                              className="max-h-32 border border-slate-200 rounded bg-white p-1"
+                            />
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};

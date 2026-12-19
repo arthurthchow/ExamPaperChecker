@@ -1,0 +1,38 @@
+{
+  "name": "hk-school-exam-checker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "全校跨年級三年試卷查重網頁工具（本機瀏覽器記憶體執行）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build:web": "vite build",
+    "build:single": "vite build --config vite.singlefile.config.ts",
+    "build": "npm run build:web && npm run build:single",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "docx": "^9.5.1",
+    "docx-preview": "^0.4.1",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.475.0",
+    "pdfjs-dist": "3.11.174",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.3",
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.3",
+    "typescript": "~5.7.3",
+    "vite": "^6.2.0",
+    "vite-plugin-singlefile": "^2.0.2",
+    "vitest": "^3.0.7"
+  }
+}

@@ -1,0 +1,1091 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  GRADE_LABELS,
+  type ExamPaperRecord,
+  type FormattedDocBlock,
+  type FormattedDocRun,
+  type PaperRole,
+  type PaperVariant,
+  type ParsedQuestion,
+  type ReviewDecisionStatus,
+  type ReviewRecord,
+  type SimilarityLevel,
+  type SimilarityMatch,
+  type SourcePassageBlock,
+} from '../types';
+import { LEVEL_LABELS, SCOPE_LABELS } from '../engine/reportExporter';
+import type { FileWithRelativePath } from '../engine/fileIngestor';
+import { getRawDocxBuffer } from '../engine/docxMemoryStore';
+import { DocxOriginalViewer } from './DocxOriginalViewer';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  FileCheck2,
+  FilePlus2,
+  Image as ImageIcon,
+  SlidersHorizontal,
+} from 'lucide-react';
+
+interface TurnitinCheckerViewProps {
+  papers: ExamPaperRecord[];
+  matches: SimilarityMatch[];
+  reviews: Record<string, ReviewRecord>;
+  selectedDraftId: string;
+  onChangeSelectedDraftId: (id: string) => void;
+  onUpdateReview: (matchId: string, status: ReviewDecisionStatus, note?: string) => void;
+  onIngestFiles: (files: FileWithRelativePath[], role: PaperRole) => void;
+  onBackHome: () => void;
+  onOpenReportView: () => void;
+}
+
+const LEVEL_PRIORITY: Record<SimilarityLevel, number> = {
+  red: 0,
+  yellow: 1,
+  blue: 2,
+};
+
+const VARIANT_LABELS: Record<PaperVariant, string> = {
+  cq: '問題卷 (cq)',
+  cs: '答案卷 (cs)',
+  cb: '題目連答案 (cb)',
+};
+
+function getHighlightStyle(level: SimilarityLevel, isSelected: boolean) {
+  if (level === 'red') {
+    return {
+      highlight: isSelected
+        ? 'bg-red-200/95 ring-2 ring-red-600 rounded px-1.5 py-0.5 cursor-pointer transition-all'
+        : 'bg-red-100/90 hover:bg-red-200/75 border-b-2 border-red-400 rounded-xs px-1.5 py-0.5 cursor-pointer transition-all',
+      pdfOverlay: isSelected
+        ? 'bg-red-500/30 border-2 border-red-600 ring-2 ring-red-500/50'
+        : 'bg-red-500/20 border border-red-500/80 hover:bg-red-500/30',
+      badge: 'bg-red-600 text-white',
+      textAccent: 'text-red-700',
+    };
+  }
+  if (level === 'yellow') {
+    return {
+      highlight: isSelected
+        ? 'bg-amber-200/95 ring-2 ring-amber-600 rounded px-1.5 py-0.5 cursor-pointer transition-all'
+        : 'bg-amber-100/90 hover:bg-amber-200/75 border-b-2 border-amber-400 rounded-xs px-1.5 py-0.5 cursor-pointer transition-all',
+      pdfOverlay: isSelected
+        ? 'bg-amber-400/35 border-2 border-amber-600 ring-2 ring-amber-500/50'
+        : 'bg-amber-400/25 border border-amber-500/80 hover:bg-amber-400/35',
+      badge: 'bg-amber-500 text-white',
+      textAccent: 'text-amber-700',
+    };
+  }
+  return {
+    highlight: isSelected
+      ? 'bg-blue-200/95 ring-2 ring-blue-600 rounded px-1.5 py-0.5 cursor-pointer transition-all'
+      : 'bg-blue-100/85 hover:bg-blue-200/75 border-b-2 border-blue-400 rounded-xs px-1.5 py-0.5 cursor-pointer transition-all',
+    pdfOverlay: isSelected
+      ? 'bg-blue-500/30 border-2 border-blue-600 ring-2 ring-blue-500/50'
+      : 'bg-blue-500/20 border border-blue-500/80 hover:bg-blue-500/30',
+    badge: 'bg-blue-600 text-white',
+    textAccent: 'text-blue-700',
+  };
+}
+
+function renderFormattedRuns(runs?: FormattedDocRun[]) {
+  if (!runs || runs.length === 0) return null;
+  return runs.map((r, i) => {
+    let content: React.ReactNode = r.text;
+    if (r.sup) content = <sup>{content}</sup>;
+    if (r.sub) content = <sub>{content}</sub>;
+    return (
+      <span
+        key={i}
+        className={[
+          r.bold ? 'font-bold' : '',
+          r.italic ? 'italic' : '',
+          r.underline ? 'underline' : '',
+          r.isFormula ? 'font-serif bg-slate-100/70 px-1 rounded' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {content}
+      </span>
+    );
+  });
+}
+
+export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
+  papers,
+  matches,
+  reviews,
+  selectedDraftId,
+  onChangeSelectedDraftId,
+  onUpdateReview,
+  onIngestFiles,
+  onBackHome,
+  onOpenReportView,
+}) => {
+  const draftUploadRef = useRef<HTMLInputElement>(null);
+  const questionRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  const [levelFilter, setLevelFilter] = useState<'all' | SimilarityLevel>('all');
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
+
+  const draftPapers = useMemo(() => papers.filter((p) => p.role === 'draft'), [papers]);
+  const paperMap = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
+  const questionMap = useMemo(() => {
+    const m = new Map<string, ParsedQuestion>();
+    for (const p of papers) {
+      for (const q of p.questions) m.set(q.id, q);
+    }
+    return m;
+  }, [papers]);
+
+  const activeDraft = useMemo(() => {
+    if (draftPapers.length === 0) return null;
+    return draftPapers.find((d) => d.id === selectedDraftId) ?? draftPapers[0];
+  }, [draftPapers, selectedDraftId]);
+
+  const draftMatches = useMemo(() => {
+    if (!activeDraft) return [];
+    return matches.filter(
+      (m) =>
+        m.draftPaperId === activeDraft.id ||
+        (m.matchScope === 'peer_draft' && m.targetPaperId === activeDraft.id)
+    );
+  }, [matches, activeDraft]);
+
+  const matchesByDraftQuestion = useMemo(() => {
+    const map = new Map<string, SimilarityMatch[]>();
+    if (!activeDraft) return map;
+    for (const m of draftMatches) {
+      const qId = m.draftPaperId === activeDraft.id ? m.draftQuestionId : m.targetQuestionId;
+      const arr = map.get(qId) ?? [];
+      arr.push(m);
+      map.set(qId, arr);
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) => LEVEL_PRIORITY[a.level] - LEVEL_PRIORITY[b.level] || b.score - a.score);
+    }
+    return map;
+  }, [draftMatches, activeDraft]);
+
+  const matchIndexMap = useMemo(() => {
+    const m = new Map<string, number>();
+    draftMatches.forEach((item, idx) => m.set(item.id, idx + 1));
+    return m;
+  }, [draftMatches]);
+
+  const filteredMatches = useMemo(() => {
+    if (levelFilter === 'all') return draftMatches;
+    return draftMatches.filter((m) => m.level === levelFilter);
+  }, [draftMatches, levelFilter]);
+
+  const redCount = draftMatches.filter((m) => m.level === 'red').length;
+  const yellowCount = draftMatches.filter((m) => m.level === 'yellow').length;
+  const blueCount = draftMatches.filter((m) => m.level === 'blue').length;
+
+  const overallSimilarityPct = useMemo(() => {
+    if (!activeDraft || activeDraft.questions.length === 0) return 0;
+    return Math.round((matchesByDraftQuestion.size / activeDraft.questions.length) * 100);
+  }, [activeDraft, matchesByDraftQuestion]);
+
+  const activeMatch = useMemo(() => {
+    if (!selectedMatchId) return null;
+    return draftMatches.find((m) => m.id === selectedMatchId) ?? null;
+  }, [draftMatches, selectedMatchId]);
+
+  function getMatchDisplaySide(m: SimilarityMatch): {
+    draftQId: string;
+    targetPaper: ExamPaperRecord | undefined;
+    targetQ: ParsedQuestion | undefined;
+  } {
+    if (!activeDraft || m.draftPaperId === activeDraft.id) {
+      return {
+        draftQId: m.draftQuestionId,
+        targetPaper: paperMap.get(m.targetPaperId),
+        targetQ: questionMap.get(m.targetQuestionId),
+      };
+    }
+    return {
+      draftQId: m.targetQuestionId,
+      targetPaper: paperMap.get(m.draftPaperId),
+      targetQ: questionMap.get(m.draftQuestionId),
+    };
+  }
+
+  function handleSelectQuestionInDocument(qId: string) {
+    setSelectedQuestionId(qId);
+    const qMatches = matchesByDraftQuestion.get(qId);
+    if (qMatches && qMatches.length > 0) {
+      setSelectedMatchId(qMatches[0].id);
+    } else {
+      setSelectedMatchId(null);
+    }
+  }
+
+  function handleSelectMatchFromSidebar(m: SimilarityMatch) {
+    const { draftQId } = getMatchDisplaySide(m);
+    setSelectedMatchId(m.id);
+    setSelectedQuestionId(draftQId);
+    const el = questionRefs.current[draftQId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  // Fallback structured rendering when neither pdfPages nor formattedBlocks exist (e.g. sample papers)
+  const fallbackDocumentItems = useMemo(() => {
+    if (!activeDraft) return [];
+    const sourceMap = new Map<string, SourcePassageBlock>(
+      activeDraft.sourceBlocks.map((s) => [s.id, s])
+    );
+    const items: (
+      | { kind: 'section'; label: string }
+      | { kind: 'source'; block: SourcePassageBlock; linkedQuestionIds: string[] }
+      | { kind: 'question'; question: ParsedQuestion }
+    )[] = [];
+
+    let lastSection: string | undefined;
+    const emittedSources = new Set<string>();
+
+    for (const q of activeDraft.questions) {
+      if (q.sectionLabel && q.sectionLabel !== lastSection) {
+        items.push({ kind: 'section', label: q.sectionLabel });
+        lastSection = q.sectionLabel;
+      }
+      if (q.sourceBlockId && !emittedSources.has(q.sourceBlockId)) {
+        const sb = sourceMap.get(q.sourceBlockId);
+        if (sb) {
+          emittedSources.add(q.sourceBlockId);
+          const linkedQs = activeDraft.questions
+            .filter((x) => x.sourceBlockId === sb.id)
+            .map((x) => x.id);
+          items.push({ kind: 'source', block: sb, linkedQuestionIds: linkedQs });
+        }
+      }
+      items.push({ kind: 'question', question: q });
+    }
+    return items;
+  }, [activeDraft]);
+
+  if (!activeDraft) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-6 text-center">
+        <p className="text-sm text-slate-600 mb-4">尚未上傳任何新卷草稿。</p>
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+        >
+          返回首頁上傳
+        </button>
+      </div>
+    );
+  }
+
+  const activeSide = activeMatch ? getMatchDisplaySide(activeMatch) : null;
+  const activeReview: ReviewRecord | null = activeMatch
+    ? reviews[activeMatch.id] ?? {
+        matchId: activeMatch.id,
+        status: 'pending',
+        note: '',
+        updatedAt: '',
+      }
+    : null;
+
+  const hasPdfOriginalPages = Boolean(
+    activeDraft.pdfPages && activeDraft.pdfPages.some((p) => Boolean(p.imageDataUrl))
+  );
+  const hasRawDocxOriginal = Boolean(
+    !hasPdfOriginalPages && activeDraft.fileFormat === 'docx' && getRawDocxBuffer(activeDraft.id)
+  );
+  const hasFormattedDocxBlocks = Boolean(
+    !hasPdfOriginalPages &&
+      !hasRawDocxOriginal &&
+      activeDraft.formattedBlocks &&
+      activeDraft.formattedBlocks.length > 0
+  );
+
+  // Build map from sourceBlockId -> blue passage match
+  const sourceBlockBlueMatch = new Map<string, SimilarityMatch>();
+  for (const q of activeDraft.questions) {
+    if (!q.sourceBlockId) continue;
+    const ms = matchesByDraftQuestion.get(q.id) ?? [];
+    const found = ms.find((m) => m.details.matchedPassageExcerpt);
+    if (found && !sourceBlockBlueMatch.has(q.sourceBlockId)) {
+      sourceBlockBlueMatch.set(q.sourceBlockId, found);
+    }
+  }
+
+  function renderFormattedDocxBlock(blk: FormattedDocBlock, idx: number) {
+    const qMatches = blk.linkedQuestionId
+      ? matchesByDraftQuestion.get(blk.linkedQuestionId) ?? []
+      : [];
+    const topMatch = qMatches[0];
+    const blueSourceMatch = blk.linkedSourceBlockId
+      ? sourceBlockBlueMatch.get(blk.linkedSourceBlockId)
+      : undefined;
+
+    const effectiveMatch = topMatch ?? blueSourceMatch;
+    const isSelected =
+      (blk.linkedQuestionId && selectedQuestionId === blk.linkedQuestionId) ||
+      (effectiveMatch !== undefined && selectedMatchId === effectiveMatch.id);
+    const style = effectiveMatch ? getHighlightStyle(effectiveMatch.level, isSelected) : null;
+
+    // Check if this is the first formattedBlock for its linkedQuestionId so badge only renders once per question
+    const isFirstForQuestion =
+      Boolean(blk.linkedQuestionId) &&
+      activeDraft!.formattedBlocks!.findIndex(
+        (b) => b.linkedQuestionId === blk.linkedQuestionId
+      ) === idx;
+
+    const alignClass =
+      blk.align === 'center'
+        ? 'text-center'
+        : blk.align === 'right'
+          ? 'text-right'
+          : blk.align === 'justify'
+            ? 'text-justify'
+            : 'text-left';
+
+    const fontSizeStyle = blk.fontSizePt ? { fontSize: `${Math.min(24, Math.max(11, blk.fontSizePt * 1.25))}px` } : undefined;
+
+    return (
+      <div key={idx}>
+        {blk.isPageBreakBefore && idx > 0 && (
+          <div className="my-6 border-t-2 border-dashed border-slate-300 relative">
+            <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-2 text-[10px] text-slate-400">
+              分頁線
+            </span>
+          </div>
+        )}
+
+        {blk.isCoverBlock && idx === 0 && (
+          <div className="mb-3 inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
+            試卷封面頁（已自動排除查重）
+          </div>
+        )}
+
+        <div
+          ref={
+            isFirstForQuestion && blk.linkedQuestionId
+              ? (el) => {
+                  questionRefs.current[blk.linkedQuestionId!] = el;
+                }
+              : undefined
+          }
+          onClick={() => {
+            if (blk.linkedQuestionId && topMatch) {
+              handleSelectQuestionInDocument(blk.linkedQuestionId);
+            } else if (blueSourceMatch) {
+              setSelectedMatchId(blueSourceMatch.id);
+              setSelectedQuestionId(getMatchDisplaySide(blueSourceMatch).draftQId);
+            }
+          }}
+          style={fontSizeStyle}
+          className={[
+            alignClass,
+            blk.isCoverBlock ? 'opacity-65 text-slate-600' : 'text-slate-900',
+            style ? style.highlight : 'py-0.5',
+            'leading-relaxed',
+          ].join(' ')}
+        >
+          {isFirstForQuestion && qMatches.length > 0 && (
+            <span className="inline-flex items-center gap-1 mr-1.5 align-middle">
+              {qMatches.slice(0, 3).map((m) => (
+                <span
+                  key={m.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedMatchId(m.id);
+                    setSelectedQuestionId(blk.linkedQuestionId ?? null);
+                  }}
+                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold ${
+                    getHighlightStyle(m.level, selectedMatchId === m.id).badge
+                  }`}
+                >
+                  {matchIndexMap.get(m.id)}
+                </span>
+              ))}
+            </span>
+          )}
+
+          {blk.kind === 'table' && blk.tableRows ? (
+            <table className="w-full text-sm border-collapse border border-slate-400 my-2 bg-white/90">
+              <tbody>
+                {blk.tableRows.map((row, rIdx) => (
+                  <tr key={rIdx}>
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className="border border-slate-400 px-2.5 py-1.5 align-top whitespace-pre-line"
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <span className="whitespace-pre-line">{renderFormattedRuns(blk.runs)}</span>
+          )}
+
+          {blk.images && blk.images.filter((i) => !i.isDecorative && i.thumbnailDataUrl).length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-3">
+              {blk.images
+                .filter((i) => !i.isDecorative && i.thumbnailDataUrl)
+                .map((img) => (
+                  <img
+                    key={img.id}
+                    src={img.thumbnailDataUrl}
+                    alt={img.name}
+                    className="max-h-44 border border-slate-200 rounded bg-white p-1"
+                  />
+                ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen flex flex-col bg-slate-200/80 overflow-hidden">
+      {/* Turnitin-style Clean Top Bar */}
+      <header className="bg-white border-b border-slate-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            首頁
+          </button>
+
+          {draftPapers.length > 1 ? (
+            <select
+              value={activeDraft.id}
+              onChange={(e) => {
+                onChangeSelectedDraftId(e.target.value);
+                setSelectedMatchId(null);
+                setSelectedQuestionId(null);
+              }}
+              className="text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 max-w-xs sm:max-w-md truncate"
+            >
+              {draftPapers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fileName}（{GRADE_LABELS[d.grade]}・{d.subject}）
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold text-slate-900 truncate max-w-xs sm:max-w-md">
+                {activeDraft.fileName}
+              </span>
+              {activeDraft.paperVariant && (
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                  {VARIANT_LABELS[activeDraft.paperVariant]}
+                </span>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => draftUploadRef.current?.click()}
+            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer shrink-0"
+          >
+            <FilePlus2 className="w-3.5 h-3.5" />
+            再加入新卷
+          </button>
+          <input
+            ref={draftUploadRef}
+            type="file"
+            accept=".docx,.pdf"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files?.length) {
+                const mapped = Array.from(e.target.files).map((f) => ({
+                  file: f,
+                  relativePath: f.name,
+                }));
+                onIngestFiles(mapped, 'draft');
+              }
+              e.target.value = '';
+            }}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenReportView}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer shrink-0"
+        >
+          <FileCheck2 className="w-3.5 h-3.5" />
+          審核報告與簽核匯出
+        </button>
+      </header>
+
+      {/* Main Split Workspace: Left Original-Format Document + Right Turnitin Match Overview */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        {/* LEFT: Original-Format Paper Document Viewer */}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-7 space-y-6">
+          {hasPdfOriginalPages ? (
+            /* MODE A: Original PDF Page Canvas Render with Interactive Highlight Overlays */
+            <div className="space-y-6 max-w-3xl mx-auto">
+              {activeDraft.pdfPages!.map((pg) => {
+                // Collect all matched questions whose bounding boxes sit on this page
+                const pageOverlays: {
+                  q: ParsedQuestion;
+                  match: SimilarityMatch;
+                  box: NonNullable<ParsedQuestion['pdfBoxes']>[number];
+                }[] = [];
+
+                if (!pg.isCoverPage) {
+                  for (const q of activeDraft.questions) {
+                    const qMs = matchesByDraftQuestion.get(q.id);
+                    if (!qMs || qMs.length === 0 || !q.pdfBoxes) continue;
+                    const topM = qMs[0];
+                    for (const box of q.pdfBoxes) {
+                      if (box.pageNum === pg.pageNum) {
+                        pageOverlays.push({ q, match: topM, box });
+                      }
+                    }
+                  }
+                }
+
+                return (
+                  <div
+                    key={pg.pageNum}
+                    className="relative bg-white shadow-md border border-slate-300 mx-auto overflow-hidden"
+                  >
+                    <div className="bg-slate-100 border-b border-slate-200 px-3 py-1 flex items-center justify-between text-[11px] text-slate-500">
+                      <span>第 {pg.pageNum} 頁</span>
+                      {pg.isCoverPage && (
+                        <span className="font-semibold text-slate-600">
+                          試卷封面頁（已自動排除查重）
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="relative w-full">
+                      <img
+                        src={pg.imageDataUrl}
+                        alt={`試卷第 ${pg.pageNum} 頁`}
+                        className="w-full h-auto block select-none"
+                      />
+
+                      {/* Interactive Color Highlight Overlays mapped to PDF coordinates */}
+                      {pageOverlays.map(({ q, match, box }, oIdx) => {
+                        const isSel = selectedQuestionId === q.id || selectedMatchId === match.id;
+                        const st = getHighlightStyle(match.level, isSel);
+                        return (
+                          <div
+                            key={`${q.id}_${oIdx}`}
+                            ref={(el) => {
+                              if (!questionRefs.current[q.id]) {
+                                questionRefs.current[q.id] = el;
+                              }
+                            }}
+                            onClick={() => handleSelectQuestionInDocument(q.id)}
+                            style={{
+                              left: `${box.xPct}%`,
+                              top: `${box.yPct}%`,
+                              width: `${box.wPct}%`,
+                              height: `${box.hPct}%`,
+                            }}
+                            className={`absolute rounded-xs cursor-pointer transition-all ${st.pdfOverlay}`}
+                            title={`第 ${q.questionNumber} 題：點擊於右側查看相似題目`}
+                          >
+                            <span
+                              className={`absolute -left-2.5 -top-2.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold shadow ${st.badge}`}
+                            >
+                              {matchIndexMap.get(match.id)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : hasRawDocxOriginal ? (
+            /* MODE B1: 100% Exact Word (.docx) Original Layout via docx-preview + Turnitin Highlights */
+            <DocxOriginalViewer
+              paperId={activeDraft.id}
+              questions={activeDraft.questions}
+              matchesByQuestion={matchesByDraftQuestion}
+              matchIndexMap={matchIndexMap}
+              selectedQuestionId={selectedQuestionId}
+              selectedMatchId={selectedMatchId}
+              onSelectQuestion={handleSelectQuestionInDocument}
+              onSelectMatch={(mId, qId) => {
+                setSelectedMatchId(mId);
+                setSelectedQuestionId(qId);
+              }}
+              registerQuestionRef={(qId, el) => {
+                questionRefs.current[qId] = el;
+              }}
+            />
+          ) : hasFormattedDocxBlocks ? (
+            /* MODE B2: Structured Word Layout Fallback */
+            <div className="bg-white shadow-md border border-slate-300/80 max-w-3xl mx-auto px-8 sm:px-14 py-10 min-h-full space-y-2.5">
+              {activeDraft.formattedBlocks!.map((blk, idx) => renderFormattedDocxBlock(blk, idx))}
+            </div>
+          ) : (
+            /* MODE C: Fallback Paper Sheet View (for Sample / Legacy JSON) */
+            <div className="bg-white shadow-md border border-slate-300/80 max-w-3xl mx-auto px-8 sm:px-12 py-10 min-h-full rounded-xs">
+              <div className="text-center border-b border-slate-200 pb-4 mb-7">
+                <div className="text-xs text-slate-500 font-medium">
+                  {activeDraft.academicYear}學年｜{GRADE_LABELS[activeDraft.grade]}｜
+                  {activeDraft.subject}｜{activeDraft.assessmentType}（{activeDraft.paperCode}）
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mt-1">{activeDraft.fileName}</h2>
+              </div>
+
+              <div className="space-y-5 text-[15px] leading-relaxed text-slate-900">
+                {fallbackDocumentItems.map((item, idx) => {
+                  if (item.kind === 'section') {
+                    return (
+                      <div
+                        key={`sec_${idx}`}
+                        className="pt-3 pb-1 text-base font-bold text-slate-900 border-b border-slate-200"
+                      >
+                        {item.label}
+                      </div>
+                    );
+                  }
+
+                  if (item.kind === 'source') {
+                    const bluePassageMatch = item.linkedQuestionIds
+                      .flatMap((qid) => matchesByDraftQuestion.get(qid) ?? [])
+                      .find((m) => m.details.matchedPassageExcerpt);
+                    const isSelected =
+                      bluePassageMatch !== undefined && selectedMatchId === bluePassageMatch.id;
+
+                    return (
+                      <div
+                        key={item.block.id}
+                        onClick={() => {
+                          if (bluePassageMatch) {
+                            setSelectedMatchId(bluePassageMatch.id);
+                            setSelectedQuestionId(
+                              getMatchDisplaySide(bluePassageMatch).draftQId
+                            );
+                          }
+                        }}
+                        className={`p-4 rounded-md border text-sm whitespace-pre-line ${
+                          bluePassageMatch
+                            ? isSelected
+                              ? 'bg-blue-100 border-blue-500 ring-2 ring-blue-500/40 cursor-pointer'
+                              : 'bg-blue-50/90 border-blue-300 hover:bg-blue-100/80 cursor-pointer'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 font-bold text-slate-800 mb-1.5">
+                          {bluePassageMatch && (
+                            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold">
+                              {matchIndexMap.get(bluePassageMatch.id)}
+                            </span>
+                          )}
+                          <span>{item.block.label}</span>
+                        </div>
+                        {item.block.text}
+                      </div>
+                    );
+                  }
+
+                  const q = item.question;
+                  const qMatches = matchesByDraftQuestion.get(q.id) ?? [];
+                  const topMatch = qMatches[0];
+                  const isSelected = selectedQuestionId === q.id;
+                  const style = topMatch ? getHighlightStyle(topMatch.level, isSelected) : null;
+
+                  return (
+                    <div
+                      key={q.id}
+                      ref={(el) => {
+                        questionRefs.current[q.id] = el;
+                      }}
+                      onClick={() => {
+                        if (topMatch) handleSelectQuestionInDocument(q.id);
+                      }}
+                      className={topMatch ? 'cursor-pointer' : ''}
+                    >
+                      <div className={style ? style.highlight : 'py-0.5'}>
+                        {qMatches.length > 0 && (
+                          <span className="inline-flex items-center gap-1 mr-1.5 align-middle">
+                            {qMatches.slice(0, 3).map((m) => (
+                              <span
+                                key={m.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedMatchId(m.id);
+                                  setSelectedQuestionId(q.id);
+                                }}
+                                className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold ${
+                                  getHighlightStyle(m.level, selectedMatchId === m.id).badge
+                                }`}
+                              >
+                                {matchIndexMap.get(m.id)}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        <span className="font-bold mr-1.5">{q.questionNumber}.</span>
+                        <span className="whitespace-pre-line">{q.stemText}</span>
+                      </div>
+
+                      {q.mcOptions.length > 0 && (
+                        <div className="mt-1.5 pl-6 grid grid-cols-1 sm:grid-cols-2 gap-1 text-sm">
+                          {q.mcOptions.map((o) => (
+                            <div
+                              key={o.label}
+                              className={
+                                topMatch?.level === 'red' ? 'bg-red-50/90 px-1.5 py-0.5 rounded' : ''
+                              }
+                            >
+                              <strong>{o.label}.</strong> {o.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {q.images.filter((i) => !i.isDecorative && i.thumbnailDataUrl).length > 0 && (
+                        <div className="mt-2.5 pl-6 flex flex-wrap gap-3">
+                          {q.images
+                            .filter((i) => !i.isDecorative && i.thumbnailDataUrl)
+                            .map((img) => (
+                              <img
+                                key={img.id}
+                                src={img.thumbnailDataUrl}
+                                alt={img.name}
+                                className="max-h-36 border border-slate-200 rounded bg-white p-1"
+                              />
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* RIGHT: Turnitin-style Match Overview & Selected Source Detail Sidebar */}
+        <aside className="w-full lg:w-[390px] xl:w-[420px] bg-white border-t lg:border-t-0 lg:border-l border-slate-300 flex flex-col shrink-0 h-[44vh] lg:h-full">
+          <div className="bg-red-700 text-white px-4 py-3 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              {activeMatch ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMatchId(null)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold bg-white/15 hover:bg-white/25 px-2 py-1 rounded cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  全部來源
+                </button>
+              ) : (
+                <SlidersHorizontal className="w-4 h-4 opacity-90" />
+              )}
+              <span className="text-sm font-bold tracking-wide">
+                {activeMatch ? '相似題目對照詳情' : '查重總覽 (Match Overview)'}
+              </span>
+            </div>
+            <span className="text-xs opacity-90">{draftMatches.length} 項命中</span>
+          </div>
+
+          {!activeMatch && (
+            <div className="border-b border-slate-200 px-4 py-4 text-center bg-slate-50/70 shrink-0">
+              <div
+                className={`text-4xl font-extrabold tracking-tight ${
+                  redCount > 0
+                    ? 'text-red-600'
+                    : yellowCount > 0
+                      ? 'text-amber-600'
+                      : blueCount > 0
+                        ? 'text-blue-600'
+                        : 'text-emerald-600'
+                }`}
+              >
+                {overallSimilarityPct}%
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                本卷題目整體相似度（點擊左側螢光位置查看詳情）
+              </div>
+
+              <div className="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setLevelFilter('all')}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                    levelFilter === 'all'
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600'
+                  }`}
+                >
+                  全部 ({draftMatches.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLevelFilter(levelFilter === 'red' ? 'all' : 'red')}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                    levelFilter === 'red'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-red-50 text-red-700 border border-red-200'
+                  }`}
+                >
+                  紅燈 {redCount}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLevelFilter(levelFilter === 'yellow' ? 'all' : 'yellow')}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                    levelFilter === 'yellow'
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}
+                >
+                  黃燈 {yellowCount}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLevelFilter(levelFilter === 'blue' ? 'all' : 'blue')}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                    levelFilter === 'blue'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-blue-50 text-blue-700 border border-blue-200'
+                  }`}
+                >
+                  藍燈 {blueCount}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-y-auto">
+            {activeMatch && activeSide && activeReview ? (
+              <div className="p-4 space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+                          getHighlightStyle(activeMatch.level, true).badge
+                        }`}
+                      >
+                        {matchIndexMap.get(activeMatch.id)}
+                      </span>
+                      <span className="text-xs font-bold text-slate-800">
+                        {LEVEL_LABELS[activeMatch.level]}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {SCOPE_LABELS[activeMatch.matchScope]}
+                    </div>
+                  </div>
+                  <div
+                    className={`text-2xl font-extrabold ${
+                      getHighlightStyle(activeMatch.level, true).textAccent
+                    }`}
+                  >
+                    {activeMatch.score}%
+                  </div>
+                </div>
+
+                {activeSide.targetPaper && activeSide.targetQ && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                    <div className="text-xs font-bold text-slate-900">
+                      相似舊卷出處：
+                      <span className="text-teal-800">
+                        {activeSide.targetPaper.academicYear}｜
+                        {GRADE_LABELS[activeSide.targetPaper.grade]}｜
+                        {activeSide.targetPaper.subject}｜
+                        {activeSide.targetPaper.assessmentType}（
+                        {activeSide.targetPaper.paperCode}）第 {activeSide.targetQ.questionNumber}{' '}
+                        題
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      檔案：{activeSide.targetPaper.fileName}
+                    </div>
+                    <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-800 leading-relaxed whitespace-pre-line">
+                      {activeSide.targetQ.stemText}
+                      {activeSide.targetQ.mcOptions.length > 0 && (
+                        <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                          {activeSide.targetQ.mcOptions.map((o) => (
+                            <div key={o.label}>
+                              <strong>{o.label}.</strong> {o.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-slate-700">判定原因：</div>
+                  {activeMatch.reasons.map((r, i) => (
+                    <div
+                      key={i}
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-800"
+                    >
+                      {r}
+                    </div>
+                  ))}
+                </div>
+
+                {activeMatch.details.entityChanges &&
+                  activeMatch.details.entityChanges.length > 0 && (
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-1.5">
+                      <div className="text-xs font-bold text-amber-900">
+                        替換數值／變數／人名對照：
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeMatch.details.entityChanges.map((ec, i) => (
+                          <span
+                            key={i}
+                            className="text-[11px] px-2 py-0.5 rounded bg-white border border-amber-200 text-slate-800"
+                          >
+                            {ec.targetVal} → <strong>{ec.draftVal}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                {activeMatch.details.imageMatch && (
+                  <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 space-y-2">
+                    <div className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      舊卷原配圖（吻合度 {Math.round(activeMatch.details.imageMatch.similarity * 100)}
+                      %）
+                    </div>
+                    {activeMatch.details.imageMatch.targetImage.thumbnailDataUrl && (
+                      <img
+                        src={activeMatch.details.imageMatch.targetImage.thumbnailDataUrl}
+                        alt="舊卷配圖"
+                        className="max-h-32 mx-auto bg-white border border-blue-100 rounded p-1"
+                      />
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-700">審卷處理狀態：</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateReview(activeMatch.id, 'pending', activeReview.note)}
+                      className={`text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
+                        activeReview.status === 'pending'
+                          ? 'bg-orange-600 text-white border-orange-600'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      待審核
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateReview(activeMatch.id, 'revised', activeReview.note)}
+                      className={`inline-flex items-center justify-center gap-1 text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
+                        activeReview.status === 'revised'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      已修改
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateReview(activeMatch.id, 'confirmed_distinct', activeReview.note)
+                      }
+                      className={`inline-flex items-center justify-center gap-1 text-xs py-1.5 rounded-lg border font-medium cursor-pointer ${
+                        activeReview.status === 'confirmed_distinct'
+                          ? 'bg-slate-800 text-white border-slate-800'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      非重複
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={activeReview.note}
+                    onChange={(e) =>
+                      onUpdateReview(activeMatch.id, activeReview.status, e.target.value)
+                    }
+                    placeholder="填寫審卷備註（將載入簽核報告）"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-600"
+                  />
+                </div>
+              </div>
+            ) : filteredMatches.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                本卷在目前篩選條件下未發現重複項目。
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {filteredMatches.map((m) => {
+                  const num = matchIndexMap.get(m.id) ?? 0;
+                  const side = getMatchDisplaySide(m);
+                  const style = getHighlightStyle(m.level, false);
+                  const revStatus = reviews[m.id]?.status ?? 'pending';
+
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleSelectMatchFromSidebar(m)}
+                      className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold shrink-0 mt-0.5 ${style.badge}`}
+                        >
+                          {num}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {side.targetPaper
+                              ? `${side.targetPaper.academicYear} ${GRADE_LABELS[side.targetPaper.grade]} ${side.targetPaper.subject} ${side.targetPaper.assessmentType}`
+                              : '歷屆試卷'}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            命中第 {side.targetQ?.questionNumber ?? '?'} 題・{m.reasons[0]}
+                          </div>
+                          {revStatus !== 'pending' && (
+                            <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                              {revStatus === 'revised' ? '已修改' : '已確認非重複'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`text-sm font-bold ${style.textAccent}`}>{m.score}%</span>
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};
