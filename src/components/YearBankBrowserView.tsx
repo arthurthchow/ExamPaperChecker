@@ -299,6 +299,31 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                       <span className="font-bold mr-2">{q.questionNumber}.</span>
                       {q.stemText}
                     </div>
+                    {q.tables.length > 0 && (
+                      <div className="mt-2.5 pl-5 space-y-2 overflow-x-auto">
+                        {q.tables.map((tbl, tIdx) => (
+                          <table
+                            key={tIdx}
+                            className="w-full text-xs border-collapse border border-slate-300"
+                          >
+                            <tbody>
+                              {tbl.map((row, rIdx) => (
+                                <tr key={rIdx}>
+                                  {row.map((cell, cIdx) => (
+                                    <td
+                                      key={cIdx}
+                                      className="border border-slate-300 px-2.5 py-1.5 bg-slate-50/50 align-top"
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        ))}
+                      </div>
+                    )}
                     {q.mcOptions.length > 0 && (
                       <div className="mt-2 pl-5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700">
                         {q.mcOptions.map((o) => (

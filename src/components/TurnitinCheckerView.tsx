@@ -985,6 +985,31 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                     </div>
                     <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-800 leading-relaxed whitespace-pre-line">
                       {activeSide.targetQ.stemText}
+                      {activeSide.targetQ.tables.length > 0 && (
+                        <div className="mt-2 space-y-2 overflow-x-auto">
+                          {activeSide.targetQ.tables.map((tbl, tIdx) => (
+                            <table
+                              key={tIdx}
+                              className="w-full text-[11px] border-collapse border border-slate-300"
+                            >
+                              <tbody>
+                                {tbl.map((row, rIdx) => (
+                                  <tr key={rIdx}>
+                                    {row.map((cell, cIdx) => (
+                                      <td
+                                        key={cIdx}
+                                        className="border border-slate-300 px-2 py-1 bg-slate-50/50 align-top"
+                                      >
+                                        {cell}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          ))}
+                        </div>
+                      )}
                       {activeSide.targetQ.mcOptions.length > 0 && (
                         <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
                           {activeSide.targetQ.mcOptions.map((o) => (

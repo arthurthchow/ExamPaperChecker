@@ -500,6 +500,20 @@ export function runExamSimilarityCheck(
             }
           }
 
+          // 5b. Data Table Reuse Comparison (e.g. reused science experiment table with brand-new questions)
+          let tableReuseSim = 0;
+          if (draftQ.tables.length > 0 && targetQ.tables.length > 0) {
+            const tblNormA = normalizeForComparison(
+              draftQ.tables.map((t) => t.map((r) => r.join(' ')).join(' ')).join(' ')
+            );
+            const tblNormB = normalizeForComparison(
+              targetQ.tables.map((t) => t.map((r) => r.join(' ')).join(' ')).join(' ')
+            );
+            if (tblNormA.length >= 16 && tblNormB.length >= 16) {
+              tableReuseSim = compactStringSimilarity(tblNormA, tblNormB);
+            }
+          }
+
           // === THREE-TIER CLASSIFICATION ===
 
           const numericUnitVarChanges = entityChanges.filter(
@@ -611,13 +625,14 @@ export function runExamSimilarityCheck(
             continue;
           }
 
-          // TIER 3: 🔵 BLUE (資料／圖表重用：重用同一篇閱讀篇章、史料或相同配圖；同課題全新題目不誤報)
+          // TIER 3: 🔵 BLUE (資料／圖表重用：重用同一篇閱讀篇章、史料、表格或相同配圖；同課題全新題目不誤報)
           const hasImageReuse = Boolean(bestImgMatch);
           const hasPassageReuse = passageSim >= thresholds.bluePassageSimilarity;
+          const hasTableReuse = tableReuseSim >= 0.72;
 
-          if (hasImageReuse || hasPassageReuse) {
+          if (hasImageReuse || hasPassageReuse || hasTableReuse) {
             // Avoid generating N duplicate passage-only alerts against every subquestion of the same old passage
-            if (hasPassageReuse && !hasImageReuse) {
+            if (hasPassageReuse && !hasImageReuse && !hasTableReuse) {
               const dedupKey = `${draftQ.id}::${targetPaper.id}::${draftQ.sourceBlockId ?? 'parent'}`;
               if (seenPassageBlueKeys.has(dedupKey)) {
                 continue;
@@ -633,6 +648,10 @@ export function runExamSimilarityCheck(
                 `重用相同閱讀篇章／史料或情境資料（資料吻合度 ${Math.round(passageSim * 100)}%），提問屬新擬`
               );
               blueScore = Math.max(blueScore, Math.round(passageSim * 100));
+            }
+            if (hasTableReuse) {
+              reasons.push(`重用相同或高度相似表格資料（表格吻合度 ${Math.round(tableReuseSim * 100)}%）`);
+              blueScore = Math.max(blueScore, Math.round(tableReuseSim * 100));
             }
             if (bestImgMatch) {
               reasons.push(

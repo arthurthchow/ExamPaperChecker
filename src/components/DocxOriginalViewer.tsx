@@ -107,6 +107,7 @@ export const DocxOriginalViewer: React.FC<DocxOriginalViewerProps> = ({
 
     const sections = Array.from(el.querySelectorAll<HTMLElement>('section.docx-original'));
     const candidateNodes: { node: HTMLElement; norm: string }[] = [];
+    const candidateTables: { node: HTMLTableElement; norm: string }[] = [];
 
     sections.forEach((sec, sIdx) => {
       const secText = (sec.textContent ?? '').trim();
@@ -124,6 +125,13 @@ export const DocxOriginalViewer: React.FC<DocxOriginalViewerProps> = ({
         const norm = normalizeForComparison(p.textContent ?? '');
         if (norm.length >= 2) {
           candidateNodes.push({ node: p, norm });
+        }
+      });
+
+      sec.querySelectorAll<HTMLTableElement>('table').forEach((tbl) => {
+        const norm = normalizeForComparison(tbl.textContent ?? '');
+        if (norm.length >= 4) {
+          candidateTables.push({ node: tbl, norm });
         }
       });
     });
@@ -257,6 +265,30 @@ export const DocxOriginalViewer: React.FC<DocxOriginalViewerProps> = ({
           targetNode.prepend(badgeWrap);
         }
       });
+
+      // Highlight any data tables belonging to this matched question!
+      if (q.tables.length > 0) {
+        for (const tblData of q.tables) {
+          const tblNorm = normalizeForComparison(tblData.map((r) => r.join(' ')).join(' '));
+          const tblAnchor = tblNorm.slice(0, Math.min(18, tblNorm.length));
+          if (tblAnchor.length < 4) continue;
+          const foundTbl = candidateTables.find(
+            (ct) => !ct.node.dataset.turnitinQid && ct.norm.includes(tblAnchor)
+          );
+          if (foundTbl) {
+            foundTbl.node.dataset.turnitinQid = q.id;
+            foundTbl.node.style.backgroundColor = colors.bg;
+            foundTbl.node.style.boxShadow = isSelected
+              ? `inset 4px 0 0 ${colors.border}, 0 0 0 2px ${colors.border}`
+              : `inset 4px 0 0 ${colors.border}`;
+            foundTbl.node.style.cursor = 'pointer';
+            foundTbl.node.onclick = (e) => {
+              e.stopPropagation();
+              onSelectQuestion(q.id);
+            };
+          }
+        }
+      }
     }
   }
 

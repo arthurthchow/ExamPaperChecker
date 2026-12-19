@@ -255,5 +255,8 @@ export function translateMatchReason(reason: string, lang: UiLang): string {
   m = reason.match(/重用相同或高度相似內嵌圖表（圖表吻合度\s*(\d+)%）/);
   if (m) return `Reuses identical or highly similar embedded figure (${m[1]}% match)`;
 
+  m = reason.match(/重用相同或高度相似表格資料（表格吻合度\s*(\d+)%）/);
+  if (m) return `Reuses identical or highly similar data table (${m[1]}% match)`;
+
   return reason;
 }
