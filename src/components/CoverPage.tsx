@@ -10,8 +10,11 @@ import {
 } from 'lucide-react';
 import type { ExamPaperRecord, PaperRole } from '../types';
 import { collectFilesFromDataTransfer, type FileWithRelativePath } from '../engine/fileIngestor';
+import { UI_TEXT, type UiLang } from '../i18n';
 
 interface CoverPageProps {
+  lang: UiLang;
+  onChangeLang: (lang: UiLang) => void;
   papers: ExamPaperRecord[];
   isIngesting: boolean;
   ingestStatus: string;
@@ -26,6 +29,8 @@ interface CoverPageProps {
 }
 
 export const CoverPage: React.FC<CoverPageProps> = ({
+  lang,
+  onChangeLang,
   papers,
   isIngesting,
   ingestStatus,
@@ -39,6 +44,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
   const draftFileRef = useRef<HTMLInputElement>(null);
   const [dragZone, setDragZone] = useState<PaperRole | null>(null);
 
+  const t = UI_TEXT[lang];
   const bankCount = papers.filter((p) => p.role === 'bank').length;
   const draftCount = papers.filter((p) => p.role === 'draft').length;
 
@@ -71,30 +77,55 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               <BookOpenCheck className="w-6 h-6 text-[#E8C988]" />
             </div>
             <div>
-              <div className="flex items-baseline gap-2.5 flex-wrap">
-                <h1 className="font-academic-serif text-2xl sm:text-3xl font-bold tracking-wide text-white">
-                  校卷易
-                </h1>
-                <span className="text-sm sm:text-base font-medium tracking-wider text-[#E8C988]">
-                  exampaperchecker
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                科務審卷查重平台・支援 Word (.docx)、電子版 PDF (.pdf) 及科目題庫 (.json)
-              </p>
+              <h1 className="font-academic-serif text-2xl sm:text-3xl font-bold tracking-wide text-white">
+                {t.brandTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">{t.brandSubtitle}</p>
             </div>
           </div>
 
-          {(bankCount > 0 || draftCount > 0) && (
-            <div className="flex items-center gap-2 text-xs font-medium shrink-0">
-              <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100">
-                題庫 {bankCount} 份
-              </span>
-              <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100">
-                草稿 {draftCount} 份
-              </span>
+          {/* Right side: Badges + Language Switch (中 / EN) */}
+          <div className="flex items-center gap-2.5 text-xs font-medium shrink-0 self-start sm:self-center">
+            {(bankCount > 0 || draftCount > 0) && (
+              <>
+                <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100">
+                  {t.bankBadge(bankCount)}
+                </span>
+                <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100">
+                  {t.draftBadge(draftCount)}
+                </span>
+              </>
+            )}
+
+            <div
+              className="inline-flex items-center rounded-lg bg-white/10 border border-white/20 p-0.5"
+              role="group"
+              aria-label="Language"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeLang('zh')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  lang === 'zh'
+                    ? 'bg-[#B8924A] text-white'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                中
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLang('en')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-[#B8924A] text-white'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
             </div>
-          )}
+          </div>
         </div>
       </header>
 
@@ -103,7 +134,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
         <div className="w-full max-w-5xl space-y-8">
           {isIngesting && (
             <div className="mx-auto max-w-md text-center text-xs font-semibold text-[#0F2744] bg-[#E8EEF5] border border-[#BFD0E4] rounded-full px-5 py-2.5 shadow-2xs">
-              正在讀取試卷：{ingestStatus}
+              {t.readingStatus(ingestStatus)}
             </div>
           )}
 
@@ -133,14 +164,12 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   </span>
                 </div>
                 <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
-                  上傳歷年考題庫
+                  {t.card1Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  拖入或選取過往三年及本學年已考完試卷（.docx / .pdf），或載入科目題庫檔 (.json)。
-                </p>
+                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card1Desc}</p>
                 {bankCount > 0 && (
                   <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-[#EEF3F9] text-[#0F2744] border border-[#CBD8E8]">
-                    已載入 {bankCount} 份歷屆試卷
+                    {t.card1Loaded(bankCount)}
                   </div>
                 )}
               </div>
@@ -151,7 +180,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   onClick={() => bankFileRef.current?.click()}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#0F2744] hover:bg-[#193B66] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
                 >
-                  選擇題庫檔案
+                  {t.card1BtnFile}
                 </button>
                 <button
                   type="button"
@@ -159,14 +188,14 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   className="w-full py-2 px-4 rounded-xl border border-[#D5DCE6] hover:bg-[#F4F6F9] text-[#1E293B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <FolderInput className="w-3.5 h-3.5 text-[#0F2744]" />
-                  匯入整個舊卷資料夾
+                  {t.card1BtnFolder}
                 </button>
               </div>
 
               <input
                 ref={bankFileRef}
                 type="file"
-                accept=".docx,.pdf,.json"
+                accept=".docx,.pdf,.json,.zip"
                 multiple
                 className="hidden"
                 onChange={(e) => {
@@ -211,14 +240,12 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   </span>
                 </div>
                 <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
-                  上傳新的草稿
+                  {t.card2Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  拖入或選取本屆待審新卷草稿（支援多份同屆互查），隨即以原版排版顯示查重螢光標記。
-                </p>
+                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card2Desc}</p>
                 {draftCount > 0 && (
                   <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-[#B91C1C] border border-red-200">
-                    已載入 {draftCount} 份待審草稿
+                    {t.card2Loaded(draftCount)}
                   </div>
                 )}
               </div>
@@ -229,7 +256,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   onClick={() => draftFileRef.current?.click()}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
                 >
-                  上傳新卷草稿
+                  {t.card2BtnFile}
                 </button>
                 {draftCount > 0 && (
                   <button
@@ -237,7 +264,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                     onClick={onOpenChecker}
                     className="w-full py-2 px-4 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-50 text-[#991B1B] text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
                   >
-                    進入查重對照檢視
+                    {t.card2BtnEnter}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -246,7 +273,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               <input
                 ref={draftFileRef}
                 type="file"
-                accept=".docx,.pdf"
+                accept=".docx,.pdf,.zip"
                 multiple
                 className="hidden"
                 onChange={(e) => {
@@ -268,11 +295,9 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   </span>
                 </div>
                 <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
-                  查看不同年份的考卷
+                  {t.card3Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  按學年與年級瀏覽歷屆試卷內容、一鍵篩除超過三年舊卷，或匯出科目題庫檔。
-                </p>
+                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card3Desc}</p>
               </div>
 
               <div className="mt-7">
@@ -281,7 +306,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   onClick={onOpenYearBrowser}
                   className="w-full py-2.5 px-4 rounded-xl border-2 border-[#0F2744] text-[#0F2744] hover:bg-[#0F2744] hover:text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  查看各年份考卷
+                  {t.card3Btn}
                 </button>
               </div>
             </div>
@@ -295,7 +320,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-[#0F2744] underline underline-offset-4 cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#B8924A]" />
-              載入跨年級示範試卷直接預覽查重效果
+              {t.demoBtn}
             </button>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 } from '../engine/similarityEngine';
 import { createSampleSchoolDataset } from '../engine/sampleData';
 import { generateWordAuditReportBlob } from '../engine/reportExporter';
+import { ingestExamFiles } from '../engine/fileIngestor';
 
 describe('全校跨年級三年試卷查重核心引擎驗證', () => {
   it('能完整解析 Word (.docx) 內之文字、自動編號、OMML 數學公式、雙語表格及內嵌圖片指紋', async () => {
@@ -329,5 +330,45 @@ describe('全校跨年級三年試卷查重核心引擎驗證', () => {
     expect(paper.questions[0].stemText).toContain('流動鑲嵌模型');
     expect(paper.formattedBlocks?.[0].isCoverBlock).toBe(true);
     expect(paper.formattedBlocks?.[0].align).toBe('center');
+  });
+
+  it('支援直接上傳 .zip 壓縮包並自動解壓拆解裡面的試卷', async () => {
+    const innerDocxZip = new JSZip();
+    innerDocxZip.file(
+      'word/document.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:r><w:t>1. 光合作用主要在葉綠體的哪個構造進行？ (2 分)</w:t></w:r></w:p>
+        </w:body>
+      </w:document>`
+    );
+    const innerDocxBuf = await innerDocxZip.generateAsync({ type: 'uint8array' });
+
+    const outerArchive = new JSZip();
+    outerArchive.file('2024-2025/0501biol0124cq.docx', innerDocxBuf);
+    const outerZipBuf = await outerArchive.generateAsync({ type: 'arraybuffer' });
+
+    const fakeZipFile = {
+      name: '歷屆生物試卷.zip',
+      arrayBuffer: async () => outerZipBuf,
+      text: async () => '',
+    } as unknown as File;
+
+    const result = await ingestExamFiles(
+      [{ file: fakeZipFile, relativePath: '歷屆生物試卷.zip' }],
+      {
+        role: 'bank',
+        defaultAcademicYear: '2026-2027',
+        defaultSubject: '生物',
+      }
+    );
+
+    expect(result.errors.length).toBe(0);
+    expect(result.papers.length).toBe(1);
+    expect(result.papers[0].fileName).toBe('0501biol0124cq.docx');
+    expect(result.papers[0].grade).toBe('S5');
+    expect(result.papers[0].subject).toBe('生物');
+    expect(result.papers[0].questions[0].stemText).toContain('光合作用');
   });
 });

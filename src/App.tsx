@@ -19,11 +19,13 @@ import { CoverPage } from './components/CoverPage';
 import { YearBankBrowserView } from './components/YearBankBrowserView';
 import { TurnitinCheckerView } from './components/TurnitinCheckerView';
 import { AuditReportView } from './components/AuditReportView';
+import type { UiLang } from './i18n';
 import { X } from 'lucide-react';
 
 type ActivePage = 'cover' | 'checker' | 'bank' | 'report';
 
 export function App() {
+  const [lang, setLang] = useState<UiLang>('zh');
   const [schoolName, setSchoolName] = useState<string>('');
   const [subject, setSubject] = useState<string>('數學');
   const [baseAcademicYear, setBaseAcademicYear] = useState<string>(() => getCurrentAcademicYear());
@@ -200,6 +202,8 @@ export function App() {
     <>
       {activePage === 'cover' && (
         <CoverPage
+          lang={lang}
+          onChangeLang={setLang}
           papers={papers}
           isIngesting={isIngesting}
           ingestStatus={ingestStatus}
@@ -212,6 +216,8 @@ export function App() {
 
       {activePage === 'bank' && (
         <YearBankBrowserView
+          lang={lang}
+          onChangeLang={setLang}
           papers={papers}
           baseAcademicYear={baseAcademicYear}
           onBackHome={() => setActivePage('cover')}
@@ -224,6 +230,8 @@ export function App() {
 
       {activePage === 'checker' && (
         <TurnitinCheckerView
+          lang={lang}
+          onChangeLang={setLang}
           papers={papers}
           matches={matches}
           reviews={reviews}

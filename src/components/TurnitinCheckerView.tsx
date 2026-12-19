@@ -17,6 +17,7 @@ import { LEVEL_LABELS, SCOPE_LABELS } from '../engine/reportExporter';
 import type { FileWithRelativePath } from '../engine/fileIngestor';
 import { getRawDocxBuffer } from '../engine/docxMemoryStore';
 import { DocxOriginalViewer } from './DocxOriginalViewer';
+import { UI_TEXT, type UiLang } from '../i18n';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -30,6 +31,8 @@ import {
 } from 'lucide-react';
 
 interface TurnitinCheckerViewProps {
+  lang: UiLang;
+  onChangeLang: (lang: UiLang) => void;
   papers: ExamPaperRecord[];
   matches: SimilarityMatch[];
   reviews: Record<string, ReviewRecord>;
@@ -115,6 +118,8 @@ function renderFormattedRuns(runs?: FormattedDocRun[]) {
 }
 
 export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
+  lang,
+  onChangeLang,
   papers,
   matches,
   reviews,
@@ -125,6 +130,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
   onBackHome,
   onOpenReportView,
 }) => {
+  const t = UI_TEXT[lang];
   const draftUploadRef = useRef<HTMLInputElement>(null);
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -468,7 +474,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-white cursor-pointer shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            首頁
+            {t.homeBtn}
           </button>
 
           {draftPapers.length > 1 ? (
@@ -506,12 +512,12 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
             className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-slate-100 cursor-pointer shrink-0 transition-colors"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
-            再加入新卷
+            {t.addDraftBtn}
           </button>
           <input
             ref={draftUploadRef}
             type="file"
-            accept=".docx,.pdf"
+            accept=".docx,.pdf,.zip"
             multiple
             className="hidden"
             onChange={(e) => {
@@ -527,14 +533,41 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
           />
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenReportView}
-          className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-1.5 rounded-lg bg-[#B8924A] hover:bg-[#A6803B] text-white cursor-pointer shrink-0 shadow-xs transition-colors"
-        >
-          <FileCheck2 className="w-3.5 h-3.5" />
-          審核報告與簽核匯出
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="inline-flex items-center rounded-lg bg-white/10 border border-white/20 p-0.5"
+            role="group"
+            aria-label="Language"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeLang('zh')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                lang === 'zh' ? 'bg-[#B8924A] text-white' : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              中
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLang('en')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                lang === 'en' ? 'bg-[#B8924A] text-white' : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenReportView}
+            className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-1.5 rounded-lg bg-[#B8924A] hover:bg-[#A6803B] text-white cursor-pointer shrink-0 shadow-xs transition-colors"
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            {t.reportBtn}
+          </button>
+        </div>
       </header>
 
       {/* Main Split Workspace: Left Original-Format Document + Right Turnitin Match Overview */}
@@ -796,17 +829,17 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                   className="inline-flex items-center gap-1 text-xs font-semibold bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-md cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
-                  全部來源
+                  {t.allSources}
                 </button>
               ) : (
                 <SlidersHorizontal className="w-4 h-4 text-[#E8C988]" />
               )}
               <span className="text-sm font-bold tracking-wide">
-                {activeMatch ? '相似題目對照詳情' : '查重總覽 (Match Overview)'}
+                {activeMatch ? t.matchDetail : t.matchOverview}
               </span>
             </div>
             <span className="text-xs font-medium px-2 py-0.5 rounded bg-white/10 text-slate-100">
-              {draftMatches.length} 項命中
+              {t.hitsCount(draftMatches.length)}
             </span>
           </div>
 
@@ -825,9 +858,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
               >
                 {overallSimilarityPct}%
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                本卷題目整體相似度（點擊左側螢光位置查看詳情）
-              </div>
+              <div className="text-xs text-slate-500 mt-0.5">{t.overallSimHint}</div>
 
               {/* Stacked Red/Yellow/Blue Ratio Bar */}
               {draftMatches.length > 0 && (
@@ -854,7 +885,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  全部 ({draftMatches.length})
+                  {t.filterAll(draftMatches.length)}
                 </button>
                 <button
                   type="button"
@@ -865,7 +896,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       : 'bg-red-50 text-[#B91C1C] border border-red-200 hover:bg-red-100'
                   }`}
                 >
-                  紅燈 {redCount}
+                  {t.filterRed(redCount)}
                 </button>
                 <button
                   type="button"
@@ -876,7 +907,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       : 'bg-amber-50 text-[#B45309] border border-amber-200 hover:bg-amber-100'
                   }`}
                 >
-                  黃燈 {yellowCount}
+                  {t.filterYellow(yellowCount)}
                 </button>
                 <button
                   type="button"
@@ -887,7 +918,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       : 'bg-blue-50 text-[#1D4ED8] border border-blue-200 hover:bg-blue-100'
                   }`}
                 >
-                  藍燈 {blueCount}
+                  {t.filterBlue(blueCount)}
                 </button>
               </div>
             </div>

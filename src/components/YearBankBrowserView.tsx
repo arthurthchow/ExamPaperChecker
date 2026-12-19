@@ -7,9 +7,12 @@ import {
   type GradeLevel,
 } from '../types';
 import { classifyAcademicYearWindow } from '../engine/similarityEngine';
+import { UI_TEXT, type UiLang } from '../i18n';
 import { ArrowLeft, Download, FileText, FilterX, Trash2 } from 'lucide-react';
 
 interface YearBankBrowserViewProps {
+  lang: UiLang;
+  onChangeLang: (lang: UiLang) => void;
   papers: ExamPaperRecord[];
   baseAcademicYear: string;
   onBackHome: () => void;
@@ -25,6 +28,8 @@ interface YearBankBrowserViewProps {
 const GRADES: GradeLevel[] = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', '跨年級'];
 
 export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
+  lang,
+  onChangeLang,
   papers,
   baseAcademicYear,
   onBackHome,
@@ -33,6 +38,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
   onPruneOlderThanThreeYears,
   onExportBankJson,
 }) => {
+  const t = UI_TEXT[lang];
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
 
@@ -71,14 +77,38 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-white cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回首頁
+            {t.backHomeBtn}
           </button>
           <h1 className="font-academic-serif text-lg font-bold tracking-wide text-white">
-            歷屆各年份考卷題庫（共 {bankPapers.length} 份）
+            {t.yearBrowserTitle(bankPapers.length)}
           </h1>
         </div>
 
         <div className="flex items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-lg bg-white/10 border border-white/20 p-0.5"
+            role="group"
+            aria-label="Language"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeLang('zh')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                lang === 'zh' ? 'bg-[#B8924A] text-white' : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              中
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLang('en')}
+              className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                lang === 'en' ? 'bg-[#B8924A] text-white' : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              EN
+            </button>
+          </div>
           {olderCount > 0 && (
             <button
               type="button"
@@ -86,7 +116,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
             >
               <FilterX className="w-3.5 h-3.5" />
-              一鍵篩除超過三年舊卷（{olderCount}）
+              {t.pruneOlderBtn(olderCount)}
             </button>
           )}
           {bankPapers.length > 0 && (
@@ -96,7 +126,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#B8924A] hover:bg-[#A6803B] text-white cursor-pointer shadow-xs transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
-              匯出題庫檔 (.json)
+              {t.exportBankBtn}
             </button>
           )}
         </div>

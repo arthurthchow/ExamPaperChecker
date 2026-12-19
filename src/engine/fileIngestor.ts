@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import type { ExamPaperRecord, PaperRole, SubjectQuestionBankJson } from '../types';
 import { extractDocxDocument } from './docxParser';
 import { storeRawDocxBuffer } from './docxMemoryStore';
@@ -43,7 +44,8 @@ export async function collectFilesFromDataTransfer(
 
   const entries: WebkitEntry[] = [];
   for (const item of items) {
-    const getter = (item as unknown as { webkitGetAsEntry?: () => WebkitEntry | null }).webkitGetAsEntry;
+    const getter = (item as unknown as { webkitGetAsEntry?: () => WebkitEntry | null })
+      .webkitGetAsEntry;
     if (typeof getter === 'function') {
       const entry = getter.call(item);
       if (entry) entries.push(entry);
@@ -67,7 +69,6 @@ export async function collectFilesFromDataTransfer(
     } else if (entry.isDirectory && entry.createReader) {
       const reader = entry.createReader();
       const allChildren: WebkitEntry[] = [];
-      // readEntries returns batches up to 100 entries in Chromium; loop until empty
       while (true) {
         const batch = await new Promise<WebkitEntry[]>((resolve) => {
           reader.readEntries(
@@ -92,7 +93,6 @@ export async function collectFilesFromDataTransfer(
     if (results.length > 0) return results;
   }
 
-  // Fallback to standard dataTransfer.files
   for (const f of Array.from(dataTransfer.files ?? [])) {
     if (!f.name.startsWith('~$') && !f.name.startsWith('.')) {
       const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
@@ -100,6 +100,48 @@ export async function collectFilesFromDataTransfer(
     }
   }
   return results;
+}
+
+interface IngestItem {
+  name: string;
+  relativePath: string;
+  getBuffer: () => Promise<ArrayBuffer>;
+  getText: () => Promise<string>;
+}
+
+async function expandZipEntry(
+  zipBuffer: ArrayBuffer,
+  zipName: string,
+  errors: string[]
+): Promise<IngestItem[]> {
+  const expanded: IngestItem[] = [];
+  try {
+    const zip = await JSZip.loadAsync(zipBuffer);
+    for (const [entryPath, zipObj] of Object.entries(zip.files)) {
+      if (zipObj.dir) continue;
+      if (entryPath.includes('__MACOSX/')) continue;
+      const baseName = entryPath.split('/').pop() ?? entryPath;
+      if (baseName.startsWith('~$') || baseName.startsWith('.')) continue;
+
+      const lower = baseName.toLowerCase();
+      if (
+        lower.endsWith('.docx') ||
+        lower.endsWith('.pdf') ||
+        lower.endsWith('.json') ||
+        lower.endsWith('.doc')
+      ) {
+        expanded.push({
+          name: baseName,
+          relativePath: `${zipName}/${entryPath}`,
+          getBuffer: () => zipObj.async('arraybuffer'),
+          getText: () => zipObj.async('string'),
+        });
+      }
+    }
+  } catch {
+    errors.push(`無法解壓縮「${zipName}」，請確認為標準 .zip 壓縮檔。`);
+  }
+  return expanded;
 }
 
 export async function ingestExamFiles(
@@ -115,35 +157,56 @@ export async function ingestExamFiles(
   const errors: string[] = [];
   let loadedBankMeta: IngestBatchResult['loadedBankMeta'];
 
-  const supported = files.filter(({ file }) => {
-    const lower = file.name.toLowerCase();
-    return (
-      !file.name.startsWith('~$') &&
-      (lower.endsWith('.docx') || lower.endsWith('.pdf') || lower.endsWith('.json') || lower.endsWith('.doc'))
-    );
-  });
+  const queue: IngestItem[] = [];
 
-  if (supported.length === 0 && files.length > 0) {
-    errors.push('未找到支援的試卷格式。請放入 Word (.docx)、電子版 PDF (.pdf) 或科目三年題庫檔 (.json)。');
+  for (const { file, relativePath } of files) {
+    if (file.name.startsWith('~$') || file.name.startsWith('.')) continue;
+    const lower = file.name.toLowerCase();
+
+    if (lower.endsWith('.zip')) {
+      const buf = await file.arrayBuffer();
+      const innerItems = await expandZipEntry(buf, file.name, errors);
+      queue.push(...innerItems);
+    } else if (
+      lower.endsWith('.docx') ||
+      lower.endsWith('.pdf') ||
+      lower.endsWith('.json') ||
+      lower.endsWith('.doc')
+    ) {
+      queue.push({
+        name: file.name,
+        relativePath,
+        getBuffer: () => file.arrayBuffer(),
+        getText: () => file.text(),
+      });
+    }
+  }
+
+  if (queue.length === 0 && files.length > 0 && errors.length === 0) {
+    errors.push(
+      '未找到支援的試卷格式。請放入 Word (.docx)、電子版 PDF (.pdf)、ZIP 壓縮包 (.zip) 或科目三年題庫檔 (.json)。'
+    );
     return { papers, errors };
   }
 
-  for (let i = 0; i < supported.length; i++) {
-    const { file, relativePath } = supported[i];
-    const lower = file.name.toLowerCase();
-    options.onProgress?.(i + 1, supported.length, file.name);
+  for (let i = 0; i < queue.length; i++) {
+    const item = queue[i];
+    const lower = item.name.toLowerCase();
+    options.onProgress?.(i + 1, queue.length, item.name);
 
     try {
       if (lower.endsWith('.doc') && !lower.endsWith('.docx')) {
-        errors.push(`「${file.name}」為舊版 Word 97-2003 (.doc) 格式，請先於 Word 另存為 .docx 或 .pdf 後再匯入。`);
+        errors.push(
+          `「${item.name}」為舊版 Word 97-2003 (.doc) 格式，請先於 Word 另存為 .docx 或 .pdf 後再匯入。`
+        );
         continue;
       }
 
       if (lower.endsWith('.json')) {
-        const text = await file.text();
+        const text = await item.getText();
         const parsed = JSON.parse(text) as Partial<SubjectQuestionBankJson>;
         if (!Array.isArray(parsed.papers)) {
-          errors.push(`「${file.name}」並非有效的科目三年題庫檔 (.json)。`);
+          errors.push(`「${item.name}」並非有效的科目三年題庫檔 (.json)。`);
           continue;
         }
         if (parsed.subject || parsed.schoolName || parsed.baseAcademicYear) {
@@ -162,32 +225,32 @@ export async function ingestExamFiles(
         continue;
       }
 
-      const buffer = await file.arrayBuffer();
+      const buffer = await item.getBuffer();
       const paperId = makePaperId();
 
       if (lower.endsWith('.docx')) {
         storeRawDocxBuffer(paperId, buffer);
         const extracted = await extractDocxDocument(buffer, paperId);
-        const record = buildExamPaperRecordFromBlocks(paperId, file.name, 'docx', extracted, {
+        const record = buildExamPaperRecordFromBlocks(paperId, item.name, 'docx', extracted, {
           role: options.role,
           defaultAcademicYear: options.defaultAcademicYear,
           defaultSubject: options.defaultSubject,
-          relativePath,
+          relativePath: item.relativePath,
         });
         papers.push(record);
       } else if (lower.endsWith('.pdf')) {
         const extracted = await extractPdfDocument(buffer, paperId);
-        const record = buildExamPaperRecordFromBlocks(paperId, file.name, 'pdf', extracted, {
+        const record = buildExamPaperRecordFromBlocks(paperId, item.name, 'pdf', extracted, {
           role: options.role,
           defaultAcademicYear: options.defaultAcademicYear,
           defaultSubject: options.defaultSubject,
-          relativePath,
+          relativePath: item.relativePath,
         });
         papers.push(record);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '檔案讀取失敗';
-      errors.push(`讀取「${file.name}」時發生錯誤：${msg}`);
+      errors.push(`讀取「${item.name}」時發生錯誤：${msg}`);
     }
   }
 
