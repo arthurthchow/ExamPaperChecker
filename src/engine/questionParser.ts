@@ -114,15 +114,15 @@ export function parseSchoolEncodedFileName(fileName: string): {
   paperVariant?: PaperVariant;
 } | null {
   const baseName = fileName.replace(/\.[^.]+$/, '').trim();
-  // Format example: 0501biol0124cb
-  // 05 = S5, 01 = Term 1, biol = Biology, 01 = Paper 1, 24 = 2024-2025, cb = Q+A
-  const m = baseName.match(/^(0[1-6])(0[1-9])([a-z]{2,6})(0[1-9])(\d{2})(cq|cs|cb)?(?:$|[^a-z0-9])/i);
+  // Format examples: 0501biol0124cb, 0303bio10122cq
+  const m = baseName.match(/^(0[1-6])(0[1-9])([a-z]{2,6})(\d{2,3})(\d{2})(cq|cs|cb)?(?:$|[^a-z0-9])/i);
   if (!m) return null;
 
   const gradeCode = m[1];
   const termCode = m[2];
   const subjCode = m[3].toLowerCase();
-  const paperNumCode = parseInt(m[4], 10);
+  const paperNumRaw = m[4];
+  const paperNumCode = parseInt(paperNumRaw.slice(-2), 10);
   const yearShort = parseInt(m[5], 10);
   const variant = m[6]?.toLowerCase() as PaperVariant | undefined;
 

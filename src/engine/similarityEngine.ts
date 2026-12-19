@@ -23,7 +23,7 @@ export const DEFAULT_THRESHOLDS: CheckerThresholds = {
   yellowSkeletonSimilarity: 0.78,
   bluePassageSimilarity: 0.64,
   blueImageSimilarity: 0.88,
-  includeOlderThan3Years: false,
+  includeOlderThan3Years: true,
 };
 
 export function getCurrentAcademicYear(now = new Date()): string {

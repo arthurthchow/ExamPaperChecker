@@ -128,9 +128,13 @@ describe('全校跨年級三年試卷查重核心引擎驗證', () => {
     const dataset = createSampleSchoolDataset();
     const matches = runExamSimilarityCheck(dataset, '2026-2027', DEFAULT_THRESHOLDS);
 
-    // 1. Over-3-year paper (2022-2023) is excluded by default
+    // 1. Over-3-year paper (2022-2023) is classified correctly and excluded when includeOlderThan3Years is false
     expect(classifyAcademicYearWindow('2022-2023', '2026-2027')).toBe('older_than_3_years');
-    expect(matches.some((m) => m.targetPaperId === 'sample_bank_2223_s5')).toBe(false);
+    const strict3YrMatches = runExamSimilarityCheck(dataset, '2026-2027', {
+      ...DEFAULT_THRESHOLDS,
+      includeOlderThan3Years: false,
+    });
+    expect(strict3YrMatches.some((m) => m.targetPaperId === 'sample_bank_2223_s5')).toBe(false);
 
     // 2. RED LIGHT: Shuffled MC options (S5 Draft Q1 vs 2023-2024 S4 Q1)
     const mcMatch = matches.find(
