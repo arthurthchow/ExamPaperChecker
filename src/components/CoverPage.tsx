@@ -71,11 +71,16 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               <BookOpenCheck className="w-6 h-6 text-[#E8C988]" />
             </div>
             <div>
-              <h1 className="font-academic-serif text-2xl sm:text-3xl font-bold tracking-wide text-white">
-                全校跨年級三年試卷查重系統
-              </h1>
+              <div className="flex items-baseline gap-2.5 flex-wrap">
+                <h1 className="font-academic-serif text-2xl sm:text-3xl font-bold tracking-wide text-white">
+                  校卷易
+                </h1>
+                <span className="text-sm sm:text-base font-medium tracking-wider text-[#E8C988]">
+                  exampaperchecker
+                </span>
+              </div>
               <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                科務擬題審卷平台・支援 Word (.docx)、電子版 PDF (.pdf) 及科目題庫 (.json)
+                科務審卷查重平台・支援 Word (.docx)、電子版 PDF (.pdf) 及科目題庫 (.json)
               </p>
             </div>
           </div>
