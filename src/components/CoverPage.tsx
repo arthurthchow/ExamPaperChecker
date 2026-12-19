@@ -71,7 +71,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
     <div className="min-h-screen bg-[#FAF9F5] flex flex-col">
       {/* Classic Academic Deep Navy Top Banner */}
       <header className="bg-[#0F2744] text-white border-b-4 border-[#B8924A] shadow-sm">
-        <div className="max-w-5xl mx-auto px-6 py-7 sm:py-9 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="max-w-[1380px] mx-auto px-6 sm:px-10 py-7 sm:py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
               <BookOpenCheck className="w-6 h-6 text-[#E8C988]" />
@@ -129,9 +129,9 @@ export const CoverPage: React.FC<CoverPageProps> = ({
         </div>
       </header>
 
-      {/* Main Ivory Workspace with Symmetric Three-Card Grid */}
-      <main className="flex-1 flex flex-col items-center justify-center px-5 py-10 sm:py-14">
-        <div className="w-full max-w-5xl space-y-8">
+      {/* Main Ivory Workspace with Wide Symmetric Three-Card Grid */}
+      <main className="flex-1 flex flex-col items-center justify-center px-6 sm:px-10 py-10 sm:py-14">
+        <div className="w-full max-w-[1380px] space-y-9">
           {isIngesting && (
             <div className="mx-auto max-w-md text-center text-xs font-semibold text-[#0F2744] bg-[#E8EEF5] border border-[#BFD0E4] rounded-full px-5 py-2.5 shadow-2xs">
               {t.readingStatus(ingestStatus)}
@@ -139,7 +139,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
           )}
 
           {/* Three Main Action Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
             {/* Card 1: 上傳歷年考題庫 */}
             <div
               onDragOver={(e) => {
@@ -148,7 +148,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               }}
               onDragLeave={() => setDragZone(null)}
               onDrop={(e) => handleDrop(e, 'bank', false)}
-              className={`group bg-white rounded-2xl border-t-4 border-t-[#0F2744] border transition-all duration-200 p-7 flex flex-col justify-between ${
+              className={`group bg-white rounded-2xl border-t-4 border-t-[#0F2744] border transition-all duration-200 p-8 lg:p-9 min-h-[340px] flex flex-col justify-between ${
                 dragZone === 'bank'
                   ? 'border-[#0F2744] ring-4 ring-[#0F2744]/10 -translate-y-0.5 shadow-lg'
                   : 'border-[#DCE2EA] shadow-[0_4px_20px_rgba(15,39,68,0.06)] hover:shadow-[0_10px_28px_rgba(15,39,68,0.10)] hover:-translate-y-0.5'
@@ -156,17 +156,27 @@ export const CoverPage: React.FC<CoverPageProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between mb-5">
-                  <div className="w-12 h-12 rounded-xl bg-[#EEF3F9] text-[#0F2744] flex items-center justify-center border border-[#D4DFEC]">
+                  <div className="w-13 h-13 rounded-xl bg-[#EEF3F9] text-[#0F2744] flex items-center justify-center border border-[#D4DFEC]">
                     <Archive className="w-6 h-6" />
                   </div>
                   <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
                     Step 01
                   </span>
                 </div>
-                <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
+                <h2 className="font-academic-serif text-xl lg:text-2xl font-bold text-[#0F2744]">
                   {t.card1Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card1Desc}</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed">{t.card1Desc}</p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {['.docx', '.pdf', '.zip', '.json'].map((ext) => (
+                    <span
+                      key={ext}
+                      className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600"
+                    >
+                      {ext}
+                    </span>
+                  ))}
+                </div>
                 {bankCount > 0 && (
                   <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-[#EEF3F9] text-[#0F2744] border border-[#CBD8E8]">
                     {t.card1Loaded(bankCount)}
@@ -174,18 +184,18 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                 )}
               </div>
 
-              <div className="mt-7 space-y-2.5">
+              <div className="mt-8 space-y-2.5">
                 <button
                   type="button"
                   onClick={() => bankFileRef.current?.click()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#0F2744] hover:bg-[#193B66] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+                  className="w-full py-3 px-4 rounded-xl bg-[#0F2744] hover:bg-[#193B66] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
                 >
                   {t.card1BtnFile}
                 </button>
                 <button
                   type="button"
                   onClick={() => bankFolderRef.current?.click()}
-                  className="w-full py-2 px-4 rounded-xl border border-[#D5DCE6] hover:bg-[#F4F6F9] text-[#1E293B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl border border-[#D5DCE6] hover:bg-[#F4F6F9] text-[#1E293B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <FolderInput className="w-3.5 h-3.5 text-[#0F2744]" />
                   {t.card1BtnFolder}
@@ -224,7 +234,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
               }}
               onDragLeave={() => setDragZone(null)}
               onDrop={(e) => handleDrop(e, 'draft', true)}
-              className={`group bg-white rounded-2xl border-t-4 border-t-[#B91C1C] border transition-all duration-200 p-7 flex flex-col justify-between ${
+              className={`group bg-white rounded-2xl border-t-4 border-t-[#B91C1C] border transition-all duration-200 p-8 lg:p-9 min-h-[340px] flex flex-col justify-between ${
                 dragZone === 'draft'
                   ? 'border-[#B91C1C] ring-4 ring-[#B91C1C]/10 -translate-y-0.5 shadow-lg'
                   : 'border-[#DCE2EA] shadow-[0_4px_20px_rgba(15,39,68,0.06)] hover:shadow-[0_10px_28px_rgba(15,39,68,0.10)] hover:-translate-y-0.5'
@@ -232,17 +242,27 @@ export const CoverPage: React.FC<CoverPageProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between mb-5">
-                  <div className="w-12 h-12 rounded-xl bg-red-50 text-[#B91C1C] flex items-center justify-center border border-red-200/80">
+                  <div className="w-13 h-13 rounded-xl bg-red-50 text-[#B91C1C] flex items-center justify-center border border-red-200/80">
                     <FilePlus2 className="w-6 h-6" />
                   </div>
                   <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-red-50 text-[#B91C1C]">
                     Step 02
                   </span>
                 </div>
-                <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
+                <h2 className="font-academic-serif text-xl lg:text-2xl font-bold text-[#0F2744]">
                   {t.card2Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card2Desc}</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed">{t.card2Desc}</p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {['.docx', '.pdf', '.zip'].map((ext) => (
+                    <span
+                      key={ext}
+                      className="text-[11px] font-mono px-2 py-0.5 rounded bg-red-50/70 text-[#991B1B]"
+                    >
+                      {ext}
+                    </span>
+                  ))}
+                </div>
                 {draftCount > 0 && (
                   <div className="mt-4 inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-[#B91C1C] border border-red-200">
                     {t.card2Loaded(draftCount)}
@@ -250,11 +270,11 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                 )}
               </div>
 
-              <div className="mt-7 space-y-2.5">
+              <div className="mt-8 space-y-2.5">
                 <button
                   type="button"
                   onClick={() => draftFileRef.current?.click()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
+                  className="w-full py-3 px-4 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold transition-colors cursor-pointer shadow-xs"
                 >
                   {t.card2BtnFile}
                 </button>
@@ -262,7 +282,7 @@ export const CoverPage: React.FC<CoverPageProps> = ({
                   <button
                     type="button"
                     onClick={onOpenChecker}
-                    className="w-full py-2 px-4 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-50 text-[#991B1B] text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-50 text-[#991B1B] text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
                   >
                     {t.card2BtnEnter}
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -284,27 +304,37 @@ export const CoverPage: React.FC<CoverPageProps> = ({
             </div>
 
             {/* Card 3: 查看不同年份的考卷 */}
-            <div className="group bg-white rounded-2xl border-t-4 border-t-[#B8924A] border border-[#DCE2EA] shadow-[0_4px_20px_rgba(15,39,68,0.06)] hover:shadow-[0_10px_28px_rgba(15,39,68,0.10)] hover:-translate-y-0.5 transition-all duration-200 p-7 flex flex-col justify-between">
+            <div className="group bg-white rounded-2xl border-t-4 border-t-[#B8924A] border border-[#DCE2EA] shadow-[0_4px_20px_rgba(15,39,68,0.06)] hover:shadow-[0_10px_28px_rgba(15,39,68,0.10)] hover:-translate-y-0.5 transition-all duration-200 p-8 lg:p-9 min-h-[340px] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-5">
-                  <div className="w-12 h-12 rounded-xl bg-[#FBF6EC] text-[#8F6B28] flex items-center justify-center border border-[#E8D7B4]">
+                  <div className="w-13 h-13 rounded-xl bg-[#FBF6EC] text-[#8F6B28] flex items-center justify-center border border-[#E8D7B4]">
                     <CalendarRange className="w-6 h-6" />
                   </div>
                   <span className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full bg-amber-50 text-[#8F6B28]">
                     Archive
                   </span>
                 </div>
-                <h2 className="font-academic-serif text-xl font-bold text-[#0F2744]">
+                <h2 className="font-academic-serif text-xl lg:text-2xl font-bold text-[#0F2744]">
                   {t.card3Title}
                 </h2>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">{t.card3Desc}</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed">{t.card3Desc}</p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {['S1–S6', '3 Years', '.json'].map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-50/80 text-[#8F6B28]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <div className="mt-7">
+              <div className="mt-8">
                 <button
                   type="button"
                   onClick={onOpenYearBrowser}
-                  className="w-full py-2.5 px-4 rounded-xl border-2 border-[#0F2744] text-[#0F2744] hover:bg-[#0F2744] hover:text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl border-2 border-[#0F2744] text-[#0F2744] hover:bg-[#0F2744] hover:text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
                   {t.card3Btn}
                 </button>

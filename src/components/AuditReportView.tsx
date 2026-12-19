@@ -10,7 +10,17 @@ import {
   type SimilarityLevel,
   type SimilarityMatch,
 } from '../types';
-import { classifyAcademicYearWindow } from '../engine/similarityEngine';
+import {
+  formatAssessmentType,
+  formatGrade,
+  formatLevelLabel,
+  formatPaperCode,
+  formatScopeLabel,
+  formatSubject,
+  translateMatchReason,
+  UI_TEXT,
+  type UiLang,
+} from '../i18n';
 import {
   generateWordAuditReportBlob,
   LEVEL_LABELS,
@@ -18,6 +28,7 @@ import {
   SCOPE_LABELS,
   type AuditReportRenderModel,
 } from '../engine/reportExporter';
+import { classifyAcademicYearWindow } from '../engine/similarityEngine';
 import {
   ArrowLeft,
   ChevronDown,
@@ -27,6 +38,8 @@ import {
 } from 'lucide-react';
 
 interface AuditReportViewProps {
+  lang?: UiLang;
+  onChangeLang?: (lang: UiLang) => void;
   schoolName: string;
   subject: string;
   baseAcademicYear: string;
@@ -48,6 +61,8 @@ interface AuditReportViewProps {
 }
 
 export const AuditReportView: React.FC<AuditReportViewProps> = ({
+  lang = 'zh',
+  onChangeLang,
   schoolName,
   subject,
   baseAcademicYear,
@@ -70,6 +85,7 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
   const [isDraftListExpanded, setIsDraftListExpanded] = useState(true);
   const [isBankListExpanded, setIsBankListExpanded] = useState(true);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const t = UI_TEXT[lang];
 
   const paperMap = useMemo(() => new Map(papers.map((p) => [p.id, p])), [papers]);
   const questionMap = useMemo(() => {
@@ -266,27 +282,50 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回查重審卷工作台
+            {t.backToCheckerBtn}
           </button>
-          <span className="text-xs text-slate-500">
-            提示：下方預覽的展開／摺疊狀態與篩選順序，將與 A4 列印及 Word (.docx) 匯出完全一致。
-          </span>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {onChangeLang && (
+            <div
+              className="inline-flex items-center rounded-lg bg-slate-100 border border-slate-300 p-0.5"
+              role="group"
+              aria-label="Language"
+            >
+              <button
+                type="button"
+                onClick={() => onChangeLang('zh')}
+                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  lang === 'zh' ? 'bg-[#0F2744] text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                中
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLang('en')}
+                className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  lang === 'en' ? 'bg-[#0F2744] text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={onExpandAllMatches}
             className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
           >
-            全部明細展開
+            {lang === 'en' ? 'Expand All' : '全部明細展開'}
           </button>
           <button
             type="button"
             onClick={onCollapseAllMatches}
             className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
           >
-            全部明細摺疊
+            {lang === 'en' ? 'Collapse All' : '全部明細摺疊'}
           </button>
           <button
             type="button"
@@ -294,7 +333,7 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#0F2744] text-white hover:bg-[#193B66] cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            列印 A4 報告／另存 PDF
+            {t.printA4Btn}
           </button>
           <button
             type="button"
@@ -303,7 +342,7 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#B8924A] text-white hover:bg-[#A6803B] disabled:opacity-60 cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5" />
-            {isExportingDocx ? '正在建立 Word 檔案……' : '匯出 Word 審核報告 (.docx)'}
+            {isExportingDocx ? t.exportingWordBtn : t.exportWordReportBtn}
           </button>
         </div>
       </div>
@@ -313,10 +352,10 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
         {/* Title Block */}
         <header className="text-center border-b-2 border-[#0F2744] pb-4">
           <div className="text-sm font-semibold text-slate-600 tracking-wide">
-            {reportModel.schoolName || '校本科務審卷紀錄'}
+            {reportModel.schoolName || (lang === 'en' ? 'School Exam Moderation Record' : '校本科務審卷紀錄')}
           </div>
           <h1 className="font-academic-serif text-2xl font-bold text-[#0F2744] mt-1 tracking-wide">
-            《試卷查重審核報告》
+            {lang === 'en' ? 'Exam Similarity Audit Report' : '《試卷查重審核報告》'}
           </h1>
         </header>
 

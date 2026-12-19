@@ -7,7 +7,12 @@ import {
   type GradeLevel,
 } from '../types';
 import { classifyAcademicYearWindow } from '../engine/similarityEngine';
-import { UI_TEXT, type UiLang } from '../i18n';
+import {
+  formatAssessmentType,
+  formatGrade,
+  UI_TEXT,
+  type UiLang,
+} from '../i18n';
 import { ArrowLeft, Download, FileText, FilterX, Trash2 } from 'lucide-react';
 
 interface YearBankBrowserViewProps {
@@ -146,7 +151,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
-              全部學年 ({bankPapers.length})
+              {t.allYearsPill(bankPapers.length)}
             </button>
             {availableYears.map((yr) => {
               const cnt = bankPapers.filter((p) => p.academicYear === yr).length;
@@ -173,7 +178,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
           <div className="space-y-2">
             {visiblePapers.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">
-                尚未上傳任何歷年考卷。請返回首頁點擊「上傳歷年考題庫」。
+                {t.emptyBankMsg}
               </div>
             ) : (
               visiblePapers.map((p) => {
@@ -203,19 +208,19 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                           onRemovePaper(p.id);
                         }}
                         className="p-1 text-slate-400 hover:text-red-600 rounded"
-                        title="移除試卷"
+                        title="Remove"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs text-slate-500">
                       <span className="font-medium text-slate-700">{p.academicYear}</span>
-                      <span>・{GRADE_LABELS[p.grade]}</span>
-                      <span>・{p.assessmentType}</span>
-                      <span>・{p.questions.length} 題</span>
+                      <span>· {formatGrade(p.grade, lang)}</span>
+                      <span>· {formatAssessmentType(p.assessmentType, lang)}</span>
+                      <span>· {t.questionCountTag(p.questions.length)}</span>
                       {win === 'older_than_3_years' && (
                         <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                          超過三年
+                          {t.over3YrTag}
                         </span>
                       )}
                     </div>
@@ -230,7 +235,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
         <section className="lg:col-span-8">
           {!activePaper ? (
             <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              請從左側選擇一份試卷以檢視內容。
+              {t.selectPaperMsg}
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -255,7 +260,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
-                      {GRADE_LABELS[g]}
+                      {formatGrade(g, lang)}
                     </option>
                   ))}
                 </select>
@@ -268,9 +273,9 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                   }
                   className="px-2 py-1 rounded border border-slate-200 bg-white"
                 >
-                  {ASSESSMENT_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {ASSESSMENT_TYPES.map((typeOpt) => (
+                    <option key={typeOpt} value={typeOpt}>
+                      {formatAssessmentType(typeOpt, lang)}
                     </option>
                   ))}
                 </select>

@@ -17,7 +17,17 @@ import { LEVEL_LABELS, SCOPE_LABELS } from '../engine/reportExporter';
 import type { FileWithRelativePath } from '../engine/fileIngestor';
 import { getRawDocxBuffer } from '../engine/docxMemoryStore';
 import { DocxOriginalViewer } from './DocxOriginalViewer';
-import { UI_TEXT, type UiLang } from '../i18n';
+import {
+  formatAssessmentType,
+  formatGrade,
+  formatLevelLabel,
+  formatPaperCode,
+  formatScopeLabel,
+  formatSubject,
+  translateMatchReason,
+  UI_TEXT,
+  type UiLang,
+} from '../i18n';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -50,10 +60,10 @@ const LEVEL_PRIORITY: Record<SimilarityLevel, number> = {
   blue: 2,
 };
 
-const VARIANT_LABELS: Record<PaperVariant, string> = {
-  cq: '問題卷 (cq)',
-  cs: '答案卷 (cs)',
-  cb: '題目連答案 (cb)',
+const VARIANT_LABELS: Record<PaperVariant, { zh: string; en: string }> = {
+  cq: { zh: '問題卷 (cq)', en: 'Question Paper (cq)' },
+  cs: { zh: '答案卷 (cs)', en: 'Marking Scheme (cs)' },
+  cb: { zh: '題目連答案 (cb)', en: 'Q & A Combined (cb)' },
 };
 
 function getHighlightStyle(level: SimilarityLevel, isSelected: boolean) {
@@ -370,7 +380,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
 
         {blk.isCoverBlock && idx === 0 && (
           <div className="mb-3 inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
-            試卷封面頁（已自動排除查重）
+            {t.coverPageBadge}
           </div>
         )}
 
@@ -489,7 +499,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
             >
               {draftPapers.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.fileName}（{GRADE_LABELS[d.grade]}・{d.subject}）
+                  {d.fileName}（{formatGrade(d.grade, lang)}・{formatSubject(d.subject, lang)}）
                 </option>
               ))}
             </select>
@@ -500,7 +510,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
               </span>
               {activeDraft.paperVariant && (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#B8924A]/25 text-[#F6DFAD] border border-[#B8924A]/40 shrink-0">
-                  {VARIANT_LABELS[activeDraft.paperVariant]}
+                  {VARIANT_LABELS[activeDraft.paperVariant][lang]}
                 </span>
               )}
             </div>
@@ -938,11 +948,11 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                         {matchIndexMap.get(activeMatch.id)}
                       </span>
                       <span className="text-xs font-bold text-slate-800">
-                        {LEVEL_LABELS[activeMatch.level]}
+                        {formatLevelLabel(activeMatch.level, lang)}
                       </span>
                     </div>
                     <div className="text-xs text-slate-500">
-                      {SCOPE_LABELS[activeMatch.matchScope]}
+                      {formatScopeLabel(activeMatch.matchScope, lang)}
                     </div>
                   </div>
                   <div
@@ -957,18 +967,21 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 {activeSide.targetPaper && activeSide.targetQ && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
                     <div className="text-xs font-bold text-slate-900">
-                      相似舊卷出處：
+                      {t.matchedSourceLabel}
                       <span className="text-teal-800">
-                        {activeSide.targetPaper.academicYear}｜
-                        {GRADE_LABELS[activeSide.targetPaper.grade]}｜
-                        {activeSide.targetPaper.subject}｜
-                        {activeSide.targetPaper.assessmentType}（
-                        {activeSide.targetPaper.paperCode}）第 {activeSide.targetQ.questionNumber}{' '}
-                        題
+                        {activeSide.targetPaper.academicYear} |{' '}
+                        {formatGrade(activeSide.targetPaper.grade, lang)} |{' '}
+                        {formatSubject(activeSide.targetPaper.subject, lang)} |{' '}
+                        {formatAssessmentType(activeSide.targetPaper.assessmentType, lang)} (
+                        {formatPaperCode(activeSide.targetPaper.paperCode, lang)}){' '}
+                        {lang === 'en'
+                          ? `Q${activeSide.targetQ.questionNumber}`
+                          : `第 ${activeSide.targetQ.questionNumber} 題`}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      檔案：{activeSide.targetPaper.fileName}
+                      {t.fileLabel}
+                      {activeSide.targetPaper.fileName}
                     </div>
                     <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-800 leading-relaxed whitespace-pre-line">
                       {activeSide.targetQ.stemText}
@@ -986,13 +999,13 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 )}
 
                 <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-slate-700">判定原因：</div>
+                  <div className="text-xs font-bold text-slate-700">{t.reasonsLabel}</div>
                   {activeMatch.reasons.map((r, i) => (
                     <div
                       key={i}
                       className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-800"
                     >
-                      {r}
+                      {translateMatchReason(r, lang)}
                     </div>
                   ))}
                 </div>
@@ -1001,7 +1014,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                   activeMatch.details.entityChanges.length > 0 && (
                     <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-1.5">
                       <div className="text-xs font-bold text-amber-900">
-                        替換數值／變數／人名對照：
+                        {t.entityMutationLabel}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {activeMatch.details.entityChanges.map((ec, i) => (
@@ -1020,13 +1033,12 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                   <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 space-y-2">
                     <div className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5" />
-                      舊卷原配圖（吻合度 {Math.round(activeMatch.details.imageMatch.similarity * 100)}
-                      %）
+                      {t.originalImageLabel(Math.round(activeMatch.details.imageMatch.similarity * 100))}
                     </div>
                     {activeMatch.details.imageMatch.targetImage.thumbnailDataUrl && (
                       <img
                         src={activeMatch.details.imageMatch.targetImage.thumbnailDataUrl}
-                        alt="舊卷配圖"
+                        alt="Matched figure"
                         className="max-h-32 mx-auto bg-white border border-blue-100 rounded p-1"
                       />
                     )}
@@ -1034,7 +1046,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 )}
 
                 <div className="pt-3 border-t border-slate-200 space-y-2.5">
-                  <div className="text-xs font-bold text-slate-700">審卷處理狀態：</div>
+                  <div className="text-xs font-bold text-slate-700">{t.reviewStatusLabel}</div>
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
@@ -1045,7 +1057,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                           : 'bg-white text-slate-600 border-slate-200'
                       }`}
                     >
-                      待審核
+                      {t.statusPending}
                     </button>
                     <button
                       type="button"
@@ -1057,7 +1069,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       }`}
                     >
                       <Edit3 className="w-3 h-3" />
-                      已修改
+                      {t.statusRevised}
                     </button>
                     <button
                       type="button"
@@ -1071,7 +1083,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                       }`}
                     >
                       <CheckCircle2 className="w-3 h-3" />
-                      非重複
+                      {t.statusDistinct}
                     </button>
                   </div>
                   <input
@@ -1080,14 +1092,14 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                     onChange={(e) =>
                       onUpdateReview(activeMatch.id, activeReview.status, e.target.value)
                     }
-                    placeholder="填寫審卷備註（將載入簽核報告）"
+                    placeholder={t.notePlaceholder}
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-600"
                   />
                 </div>
               </div>
             ) : filteredMatches.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">
-                本卷在目前篩選條件下未發現重複項目。
+                {t.noMatchesInFilter}
               </div>
             ) : (
               <div className="divide-y divide-slate-200">
@@ -1113,15 +1125,16 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-slate-900 truncate">
                             {side.targetPaper
-                              ? `${side.targetPaper.academicYear} ${GRADE_LABELS[side.targetPaper.grade]} ${side.targetPaper.subject} ${side.targetPaper.assessmentType}`
-                              : '歷屆試卷'}
+                              ? `${side.targetPaper.academicYear} ${formatGrade(side.targetPaper.grade, lang)} ${formatSubject(side.targetPaper.subject, lang)} ${formatAssessmentType(side.targetPaper.assessmentType, lang)}`
+                              : t.pastPaperFallback}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                            命中第 {side.targetQ?.questionNumber ?? '?'} 題・{m.reasons[0]}
+                            {t.matchedQuestionShort(side.targetQ?.questionNumber ?? '?')} ·{' '}
+                            {translateMatchReason(m.reasons[0] ?? '', lang)}
                           </div>
                           {revStatus !== 'pending' && (
                             <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                              {revStatus === 'revised' ? '已修改' : '已確認非重複'}
+                              {revStatus === 'revised' ? t.statusRevised : t.statusDistinct}
                             </span>
                           )}
                         </div>
