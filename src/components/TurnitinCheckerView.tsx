@@ -452,15 +452,20 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
     );
   }
 
+  const totalHits = Math.max(1, draftMatches.length);
+  const redPctBar = (redCount / totalHits) * 100;
+  const yellowPctBar = (yellowCount / totalHits) * 100;
+  const bluePctBar = (blueCount / totalHits) * 100;
+
   return (
-    <div className="h-screen flex flex-col bg-slate-200/80 overflow-hidden">
-      {/* Turnitin-style Clean Top Bar */}
-      <header className="bg-white border-b border-slate-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
+    <div className="h-screen flex flex-col bg-[#E8ECF2] overflow-hidden">
+      {/* Classic Academic Deep Navy Top Bar */}
+      <header className="bg-[#0F2744] text-white border-b-2 border-[#B8924A] px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-white cursor-pointer shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             首頁
@@ -474,7 +479,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 setSelectedMatchId(null);
                 setSelectedQuestionId(null);
               }}
-              className="text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 max-w-xs sm:max-w-md truncate"
+              className="text-sm font-bold text-white bg-white/10 border border-white/20 rounded-lg px-3 py-1 max-w-xs sm:max-w-md truncate focus:outline-none [&>option]:text-slate-900"
             >
               {draftPapers.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -484,11 +489,11 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
             </select>
           ) : (
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-sm font-bold text-slate-900 truncate max-w-xs sm:max-w-md">
+              <span className="text-sm font-bold text-white truncate max-w-xs sm:max-w-md">
                 {activeDraft.fileName}
               </span>
               {activeDraft.paperVariant && (
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#B8924A]/25 text-[#F6DFAD] border border-[#B8924A]/40 shrink-0">
                   {VARIANT_LABELS[activeDraft.paperVariant]}
                 </span>
               )}
@@ -498,7 +503,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
           <button
             type="button"
             onClick={() => draftUploadRef.current?.click()}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-slate-100 cursor-pointer shrink-0 transition-colors"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             再加入新卷
@@ -525,7 +530,7 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
         <button
           type="button"
           onClick={onOpenReportView}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-1.5 rounded-lg bg-[#B8924A] hover:bg-[#A6803B] text-white cursor-pointer shrink-0 shadow-xs transition-colors"
         >
           <FileCheck2 className="w-3.5 h-3.5" />
           審核報告與簽核匯出
@@ -780,40 +785,42 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
           )}
         </main>
 
-        {/* RIGHT: Turnitin-style Match Overview & Selected Source Detail Sidebar */}
-        <aside className="w-full lg:w-[390px] xl:w-[420px] bg-white border-t lg:border-t-0 lg:border-l border-slate-300 flex flex-col shrink-0 h-[44vh] lg:h-full">
-          <div className="bg-red-700 text-white px-4 py-3 flex items-center justify-between shrink-0">
+        {/* RIGHT: Classic Academic Turnitin-style Match Overview Sidebar */}
+        <aside className="w-full lg:w-[400px] xl:w-[430px] bg-[#FAF9F5] border-t lg:border-t-0 lg:border-l border-[#CBD5E1] flex flex-col shrink-0 h-[44vh] lg:h-full shadow-[-4px_0_18px_rgba(15,39,68,0.06)]">
+          <div className="bg-[#163A63] text-white px-4 py-3 flex items-center justify-between shrink-0 border-b border-[#0F2744]">
             <div className="flex items-center gap-2">
               {activeMatch ? (
                 <button
                   type="button"
                   onClick={() => setSelectedMatchId(null)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold bg-white/15 hover:bg-white/25 px-2 py-1 rounded cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-md cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   全部來源
                 </button>
               ) : (
-                <SlidersHorizontal className="w-4 h-4 opacity-90" />
+                <SlidersHorizontal className="w-4 h-4 text-[#E8C988]" />
               )}
               <span className="text-sm font-bold tracking-wide">
                 {activeMatch ? '相似題目對照詳情' : '查重總覽 (Match Overview)'}
               </span>
             </div>
-            <span className="text-xs opacity-90">{draftMatches.length} 項命中</span>
+            <span className="text-xs font-medium px-2 py-0.5 rounded bg-white/10 text-slate-100">
+              {draftMatches.length} 項命中
+            </span>
           </div>
 
           {!activeMatch && (
-            <div className="border-b border-slate-200 px-4 py-4 text-center bg-slate-50/70 shrink-0">
+            <div className="border-b border-[#DCE2EA] px-5 py-4 text-center bg-white shrink-0">
               <div
                 className={`text-4xl font-extrabold tracking-tight ${
                   redCount > 0
-                    ? 'text-red-600'
+                    ? 'text-[#B91C1C]'
                     : yellowCount > 0
-                      ? 'text-amber-600'
+                      ? 'text-[#B45309]'
                       : blueCount > 0
-                        ? 'text-blue-600'
-                        : 'text-emerald-600'
+                        ? 'text-[#1D4ED8]'
+                        : 'text-emerald-700'
                 }`}
               >
                 {overallSimilarityPct}%
@@ -822,14 +829,29 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 本卷題目整體相似度（點擊左側螢光位置查看詳情）
               </div>
 
-              <div className="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
+              {/* Stacked Red/Yellow/Blue Ratio Bar */}
+              {draftMatches.length > 0 && (
+                <div className="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                  {redCount > 0 && (
+                    <div style={{ width: `${redPctBar}%` }} className="bg-[#DC2626] h-full" />
+                  )}
+                  {yellowCount > 0 && (
+                    <div style={{ width: `${yellowPctBar}%` }} className="bg-[#D97706] h-full" />
+                  )}
+                  {blueCount > 0 && (
+                    <div style={{ width: `${bluePctBar}%` }} className="bg-[#2563EB] h-full" />
+                  )}
+                </div>
+              )}
+
+              <div className="mt-3.5 flex items-center justify-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setLevelFilter('all')}
-                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     levelFilter === 'all'
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600'
+                      ? 'bg-[#0F2744] text-white'
+                      : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   全部 ({draftMatches.length})
@@ -837,10 +859,10 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setLevelFilter(levelFilter === 'red' ? 'all' : 'red')}
-                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     levelFilter === 'red'
-                      ? 'bg-red-600 text-white'
-                      : 'bg-red-50 text-red-700 border border-red-200'
+                      ? 'bg-[#DC2626] text-white'
+                      : 'bg-red-50 text-[#B91C1C] border border-red-200 hover:bg-red-100'
                   }`}
                 >
                   紅燈 {redCount}
@@ -848,10 +870,10 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setLevelFilter(levelFilter === 'yellow' ? 'all' : 'yellow')}
-                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     levelFilter === 'yellow'
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      ? 'bg-[#D97706] text-white'
+                      : 'bg-amber-50 text-[#B45309] border border-amber-200 hover:bg-amber-100'
                   }`}
                 >
                   黃燈 {yellowCount}
@@ -859,10 +881,10 @@ export const TurnitinCheckerView: React.FC<TurnitinCheckerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setLevelFilter(levelFilter === 'blue' ? 'all' : 'blue')}
-                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer ${
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer transition-colors ${
                     levelFilter === 'blue'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-blue-50 text-blue-700 border border-blue-200'
+                      ? 'bg-[#2563EB] text-white'
+                      : 'bg-blue-50 text-[#1D4ED8] border border-blue-200 hover:bg-blue-100'
                   }`}
                 >
                   藍燈 {blueCount}

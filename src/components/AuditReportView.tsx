@@ -291,7 +291,7 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#0F2744] text-white hover:bg-[#193B66] cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
             列印 A4 報告／另存 PDF
@@ -300,7 +300,7 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
             type="button"
             disabled={isExportingDocx}
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#B8924A] text-white hover:bg-[#A6803B] disabled:opacity-60 cursor-pointer"
           >
             <FileDown className="w-3.5 h-3.5" />
             {isExportingDocx ? '正在建立 Word 檔案……' : '匯出 Word 審核報告 (.docx)'}
@@ -309,13 +309,13 @@ export const AuditReportView: React.FC<AuditReportViewProps> = ({
       </div>
 
       {/* A4 Document Sheet Preview */}
-      <div className="print-only-container bg-white border border-slate-300 rounded-xl shadow-sm max-w-4xl mx-auto p-6 sm:p-10 text-slate-900 space-y-6">
+      <div className="print-only-container bg-white border border-[#CBD5E1] rounded-xl shadow-[0_8px_30px_rgba(15,39,68,0.08)] max-w-4xl mx-auto p-6 sm:p-10 text-slate-900 space-y-6">
         {/* Title Block */}
-        <header className="text-center border-b-2 border-slate-800 pb-4">
+        <header className="text-center border-b-2 border-[#0F2744] pb-4">
           <div className="text-sm font-semibold text-slate-600 tracking-wide">
             {reportModel.schoolName || '校本科務審卷紀錄'}
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1 tracking-tight">
+          <h1 className="font-academic-serif text-2xl font-bold text-[#0F2744] mt-1 tracking-wide">
             《試卷查重審核報告》
           </h1>
         </header>

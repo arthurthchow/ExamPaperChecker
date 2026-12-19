@@ -61,19 +61,19 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
     visiblePapers.find((p) => p.id === selectedPaperId) ?? visiblePapers[0] ?? null;
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
-      {/* Top Bar */}
-      <header className="bg-white border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#FAF9F5] flex flex-col">
+      {/* Classic Academic Deep Navy Top Bar */}
+      <header className="bg-[#0F2744] text-white border-b-2 border-[#B8924A] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 hover:bg-white/20 text-white cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             返回首頁
           </button>
-          <h1 className="text-base font-bold text-slate-900">
+          <h1 className="font-academic-serif text-lg font-bold tracking-wide text-white">
             歷屆各年份考卷題庫（共 {bankPapers.length} 份）
           </h1>
         </div>
@@ -93,7 +93,7 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
             <button
               type="button"
               onClick={onExportBankJson}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#B8924A] hover:bg-[#A6803B] text-white cursor-pointer shadow-xs transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               匯出題庫檔 (.json)
@@ -110,9 +110,9 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
             <button
               type="button"
               onClick={() => setSelectedYear('all')}
-              className={`text-xs px-3 py-1.5 rounded-full font-medium cursor-pointer ${
+              className={`text-xs px-3 py-1.5 rounded-full font-semibold cursor-pointer transition-colors ${
                 selectedYear === 'all'
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-[#0F2744] text-white'
                   : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -126,9 +126,9 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                   key={yr}
                   type="button"
                   onClick={() => setSelectedYear(yr)}
-                  className={`text-xs px-3 py-1.5 rounded-full font-medium cursor-pointer ${
+                  className={`text-xs px-3 py-1.5 rounded-full font-semibold cursor-pointer transition-colors ${
                     selectedYear === yr
-                      ? 'bg-teal-700 text-white'
+                      ? 'bg-[#163A63] text-white'
                       : win === 'older_than_3_years'
                         ? 'bg-amber-50 border border-amber-300 text-amber-900'
                         : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -153,10 +153,10 @@ export const YearBankBrowserView: React.FC<YearBankBrowserViewProps> = ({
                   <div
                     key={p.id}
                     onClick={() => setSelectedPaperId(p.id)}
-                    className={`rounded-xl border p-3 cursor-pointer transition-all ${
+                    className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
                       isSelected
-                        ? 'bg-white border-teal-600 ring-2 ring-teal-500/15'
-                        : 'bg-white border-slate-200 hover:border-slate-300'
+                        ? 'bg-white border-[#0F2744] ring-2 ring-[#0F2744]/15 shadow-xs'
+                        : 'bg-white border-[#DCE2EA] hover:border-[#94A3B8]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">

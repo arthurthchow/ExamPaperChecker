@@ -237,7 +237,7 @@ export function App() {
       )}
 
       {activePage === 'report' && (
-        <div className="min-h-screen bg-slate-100 p-4 sm:p-6">
+        <div className="min-h-screen bg-[#E8ECF2] p-4 sm:p-6">
           <div className="max-w-5xl mx-auto">
             <AuditReportView
               schoolName={schoolName}
