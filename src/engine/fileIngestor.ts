@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import type { ExamPaperRecord, PaperRole, SubjectQuestionBankJson } from '../types';
 import { extractDocxDocument } from './docxParser';
+import { resolveDocxAltChunks } from './docxAltChunkResolver';
 import { storeRawDocxBuffer } from './docxMemoryStore';
 import { extractPdfDocument } from './pdfParser';
 import { buildExamPaperRecordFromBlocks } from './questionParser';
@@ -229,8 +230,9 @@ export async function ingestExamFiles(
       const paperId = makePaperId();
 
       if (lower.endsWith('.docx')) {
-        storeRawDocxBuffer(paperId, buffer);
-        const extracted = await extractDocxDocument(buffer, paperId);
+        const resolvedBuffer = await resolveDocxAltChunks(buffer);
+        storeRawDocxBuffer(paperId, resolvedBuffer);
+        const extracted = await extractDocxDocument(resolvedBuffer, paperId);
         const record = buildExamPaperRecordFromBlocks(paperId, item.name, 'docx', extracted, {
           role: options.role,
           defaultAcademicYear: options.defaultAcademicYear,

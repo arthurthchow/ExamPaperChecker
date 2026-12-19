@@ -14,6 +14,7 @@ import {
 import { createSampleSchoolDataset } from '../engine/sampleData';
 import { generateWordAuditReportBlob } from '../engine/reportExporter';
 import { ingestExamFiles } from '../engine/fileIngestor';
+import { resolveDocxAltChunks } from '../engine/docxAltChunkResolver';
 
 describe('全校跨年級三年試卷查重核心引擎驗證', () => {
   it('能完整解析 Word (.docx) 內之文字、自動編號、OMML 數學公式、雙語表格及內嵌圖片指紋', async () => {
@@ -370,5 +371,73 @@ describe('全校跨年級三年試卷查重核心引擎驗證', () => {
     expect(result.papers[0].grade).toBe('S5');
     expect(result.papers[0].subject).toBe('生物');
     expect(result.papers[0].questions[0].stemText).toContain('光合作用');
+  });
+
+  it('能自動展開 Word 內的 <w:altChunk> 嵌套子試卷與圖片，避免顯示 PK! 二進位亂碼', async () => {
+    // 1. Build embedded sub-docx containing a question and an image
+    const subDocx = new JSZip();
+    const imgBytes = new Uint8Array(600).fill(42);
+    subDocx.file('word/media/image1.png', imgBytes);
+    subDocx.file(
+      'word/_rels/document.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+      </Relationships>`
+    );
+    subDocx.file(
+      'word/document.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:body>
+          <w:p><w:r><w:t>1. 下圖顯示哪一種牙齒的切面構造？ (2 分)</w:t></w:r><w:drawing><a:blip r:embed="rId1"/></w:drawing></w:p>
+        </w:body>
+      </w:document>`
+    );
+    const subBytes = await subDocx.generateAsync({ type: 'uint8array' });
+
+    // 2. Build outer docx referencing sub-docx via <w:altChunk>
+    const mainDocx = new JSZip();
+    mainDocx.file('word/afchunk1.docx', subBytes);
+    mainDocx.file(
+      'word/_rels/document.xml.rels',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdAc1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="afchunk1.docx"/>
+      </Relationships>`
+    );
+    mainDocx.file(
+      'word/document.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:body>
+          <w:altChunk r:id="rIdAc1"/>
+        </w:body>
+      </w:document>`
+    );
+
+    const outerBuf = await mainDocx.generateAsync({ type: 'arraybuffer' });
+    const resolvedBuf = await resolveDocxAltChunks(outerBuf);
+    const resolvedZip = await JSZip.loadAsync(resolvedBuf);
+    const resolvedXml = await resolvedZip.file('word/document.xml')!.async('string');
+
+    expect(resolvedXml).not.toContain('altChunk');
+    expect(resolvedXml).toContain('牙齒的切面構造');
+
+    const extracted = await extractDocxDocument(resolvedBuf, 'altchunk_test');
+    const paper = buildExamPaperRecordFromBlocks(
+      'altchunk_test',
+      '2627_F4_T1_題目和答案.docx',
+      'docx',
+      extracted,
+      { role: 'draft', defaultAcademicYear: '2026-2027', defaultSubject: '生物' }
+    );
+
+    expect(paper.questions.length).toBe(1);
+    expect(paper.questions[0].stemText).toContain('牙齒的切面構造');
+    expect(paper.questions[0].images.length).toBe(1);
   });
 });
